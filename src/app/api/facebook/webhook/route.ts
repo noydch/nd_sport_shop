@@ -53,6 +53,17 @@ async function sendMessengerReply(
   }
 }
 
+async function likeComment(commentId: string, pageAccessToken: string) {
+  const res = await fetch(
+    `https://graph.facebook.com/v19.0/${commentId}/likes?access_token=${encodeURIComponent(pageAccessToken)}`,
+    { method: 'POST' }
+  );
+  if (!res.ok) {
+    const errText = await res.text();
+    console.error('Facebook Comment like error:', errText);
+  }
+}
+
 async function sendCommentReply(commentId: string, message: string, pageAccessToken: string) {
   const res = await fetch(
     `https://graph.facebook.com/v19.0/${commentId}/comments?access_token=${encodeURIComponent(pageAccessToken)}`,
@@ -194,6 +205,7 @@ export async function POST(req: Request) {
             const commenterId = change.value.from?.id;
             if (!commentId || commenterId === pageId) continue;
 
+            await likeComment(commentId, accessToken);
             await sendCommentReply(commentId, commentReplyText, accessToken);
           }
         }
