@@ -137,6 +137,8 @@ export default function AdminProductsPage() {
           categoryLabelThai: formData.category === 'sports' ? 'เสื้อกีฬา' : 'เสื้อทีมงาน',
           price: 0,
           priceLabel: '',
+          descriptionLao: formData.descriptionLao || '',
+          descriptionThai: formData.descriptionThai || '',
           features: ['ເນື້ອຜ້າ Micro Polyester 100%', 'ພິມ Sublimation ສີສົດ ບໍ່ລອກ'],
           imageMockup: mockupUrl,
           imageFront: frontUrl,
