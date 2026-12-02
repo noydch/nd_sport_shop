@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
 const DEFAULT_VERIFY_TOKEN = process.env.FB_VERIFY_TOKEN || 'nd_sportwear_verify_2026';
+const FALLBACK_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours per user
+const fallbackCooldownMap = new Map<string, number>();
 
 const getSupabaseAdmin = () => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -180,6 +182,16 @@ export async function POST(req: Request) {
         const matchedRule = rules.find((r) =>
           r.keywords.some((kw: string) => lower.includes(kw.toLowerCase()))
         );
+        if (!matchedRule) {
+          const cooldownKey = `${pageId}:${senderId}`;
+          const lastSentAt = fallbackCooldownMap.get(cooldownKey) || 0;
+          if (Date.now() - lastSentAt < FALLBACK_COOLDOWN_MS) {
+            console.log('[FB Webhook] Fallback cooldown active (6h), skipping for:', senderId);
+            continue;
+          }
+          fallbackCooldownMap.set(cooldownKey, Date.now());
+        }
+
         const replyText = matchedRule
           ? matchedRule.replyText
           : 'ສະບາຍດີເຈົ້າ ກະລຸນາລໍຖ້າແອັດມິນຈະຕອບກັບໄວໆນີ້ ຂໍຂອບໃຈ❤🙏';
