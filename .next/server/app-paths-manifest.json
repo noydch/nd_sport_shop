@@ -1,6 +1,6 @@
 {
   "/page": "app/page.js",
   "/admin/page": "app/admin/page.js",
-  "/admin/stores/page": "app/admin/stores/page.js",
-  "/admin/facebook/page": "app/admin/facebook/page.js"
+  "/admin/facebook/page": "app/admin/facebook/page.js",
+  "/admin/stores/page": "app/admin/stores/page.js"
 }

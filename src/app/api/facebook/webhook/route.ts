@@ -91,6 +91,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+    console.log('[FB Webhook] Received:', JSON.stringify(body));
 
     if (body.object !== 'page') {
       return NextResponse.json({ status: 'ignored' }, { status: 200 });
@@ -128,6 +129,7 @@ export async function POST(req: Request) {
       }
 
       if (!autoReplyEnabled || !accessToken) {
+        console.warn('[FB Webhook] Skipped reply:', { pageId, autoReplyEnabled, hasToken: Boolean(accessToken) });
         continue;
       }
 
