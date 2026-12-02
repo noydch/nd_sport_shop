@@ -106,20 +106,24 @@ export async function POST(req: Request) {
 
       // Load store-specific Facebook config if Supabase is configured
       if (supabase && pageId) {
-        const { data: store } = await supabase
-          .from('stores')
-          .select('fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules')
-          .eq('fb_page_id', pageId)
-          .single();
+        try {
+          const { data: store } = await supabase
+            .from('stores')
+            .select('fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules')
+            .eq('fb_page_id', pageId)
+            .single();
 
-        if (store) {
-          if (store.fb_page_access_token) accessToken = store.fb_page_access_token;
-          if (typeof store.fb_auto_reply_enabled === 'boolean') {
-            autoReplyEnabled = store.fb_auto_reply_enabled;
+          if (store) {
+            if (store.fb_page_access_token) accessToken = store.fb_page_access_token;
+            if (typeof store.fb_auto_reply_enabled === 'boolean') {
+              autoReplyEnabled = store.fb_auto_reply_enabled;
+            }
+            if (Array.isArray(store.fb_auto_reply_rules) && store.fb_auto_reply_rules.length > 0) {
+              rules = store.fb_auto_reply_rules.filter((r: any) => r.isActive !== false);
+            }
           }
-          if (Array.isArray(store.fb_auto_reply_rules) && store.fb_auto_reply_rules.length > 0) {
-            rules = store.fb_auto_reply_rules.filter((r: any) => r.isActive !== false);
-          }
+        } catch (dbErr) {
+          console.warn('Supabase store lookup skipped:', dbErr);
         }
       }
 
