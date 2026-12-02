@@ -10,6 +10,20 @@ const getSupabaseAdmin = () => {
   return createClient(url, key);
 };
 
+async function sendTypingIndicator(recipientId: string, pageAccessToken: string) {
+  await fetch(
+    `https://graph.facebook.com/v19.0/me/messages?access_token=${encodeURIComponent(pageAccessToken)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recipient: { id: recipientId },
+        sender_action: 'typing_on',
+      }),
+    }
+  ).catch(() => {});
+}
+
 async function sendMessengerReply(
   recipientId: string,
   text: string,
@@ -103,6 +117,10 @@ export async function POST(req: Request) {
       const pageId = entry.id;
       let accessToken = process.env.FB_PAGE_ACCESS_TOKEN || '';
       let autoReplyEnabled = true;
+      let commentAutoReplyEnabled = true;
+      let commentReplyText =
+        process.env.FB_COMMENT_REPLY_TEXT ||
+        'ຂອບໃຈທີ່ສົນໃຈ ND SPORTWEAR! 👕 ກະລຸນາທັກແຊັດ (Inbox) ເພື່ອສອບຖາມລາຍລະອຽດ ແລະ ສັ່ງຜະລິດໄດ້ເລີຍເດີ້ 📩';
       let rules = DEFAULT_RULES;
 
       // Load store-specific Facebook config if Supabase is configured
@@ -110,7 +128,9 @@ export async function POST(req: Request) {
         try {
           const { data: store } = await supabase
             .from('stores')
-            .select('fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules')
+            .select(
+              'fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules, fb_comment_auto_reply_enabled, fb_comment_reply_text'
+            )
             .eq('fb_page_id', pageId)
             .single();
 
@@ -118,6 +138,12 @@ export async function POST(req: Request) {
             if (store.fb_page_access_token) accessToken = store.fb_page_access_token;
             if (typeof store.fb_auto_reply_enabled === 'boolean') {
               autoReplyEnabled = store.fb_auto_reply_enabled;
+            }
+            if (typeof store.fb_comment_auto_reply_enabled === 'boolean') {
+              commentAutoReplyEnabled = store.fb_comment_auto_reply_enabled;
+            }
+            if (store.fb_comment_reply_text) {
+              commentReplyText = store.fb_comment_reply_text;
             }
             if (Array.isArray(store.fb_auto_reply_rules) && store.fb_auto_reply_rules.length > 0) {
               rules = store.fb_auto_reply_rules.filter((r: any) => r.isActive !== false);
@@ -143,36 +169,32 @@ export async function POST(req: Request) {
         const matchedRule = rules.find((r) =>
           r.keywords.some((kw: string) => lower.includes(kw.toLowerCase()))
         );
-        // 2
+        // Only reply if a configured keyword matches (let human admin handle other messages)
+        if (!matchedRule) {
+          console.log('[FB Webhook] No keyword matched, skipping auto-reply for:', messageText);
+          continue;
+        }
 
-        const replyText = matchedRule
-          ? matchedRule.replyText
-          : 'ສະບາຍດີ ND SPORTWEAR! ຍິນດີໃຫ້ບໍລິການ 👕\nກະລຸນາເລືອກຫົວຂໍ້ທີ່ສົນໃຈ ຫຼື ພິມຂໍ້ຄວາມໄວ້ໄດ້ເລີຍ, ທີມງານຈະຕອບກັບໂດຍໄວ.';
+        // Show "typing..." indicator and wait 1.5s for natural response timing
+        await sendTypingIndicator(senderId, accessToken);
+        await new Promise((resolve) => setTimeout(resolve, 1500));
 
-        await sendMessengerReply(senderId, replyText, accessToken, [
+        await sendMessengerReply(senderId, matchedRule.replyText, accessToken, [
           { content_type: 'text', title: '💰 ສອບຖາມລາຄາ', payload: 'ราคา' },
           { content_type: 'text', title: '📏 ຕາຕະລາງໄຊສ໌', payload: 'ไซส์' },
           { content_type: 'text', title: '🔥 ໂປຣໂມຊັ່ນ 10 ແຖມ 1', payload: 'โปรโมชั่น' },
         ]);
       }
 
-      // 2. Handle Page Post Comments (Auto-Reply)
-      for (const change of entry.changes || []) {
-        if (change.field === 'feed' && change.value?.item === 'comment' && change.value?.verb === 'add') {
-          const commentId = change.value.comment_id;
-          const commentText = (change.value.message || '').toLowerCase();
-          if (!commentId) continue;
+      // 2. Handle Page Post Comments (Auto-Reply to every new comment with single configured message)
+      if (commentAutoReplyEnabled && commentReplyText) {
+        for (const change of entry.changes || []) {
+          if (change.field === 'feed' && change.value?.item === 'comment' && change.value?.verb === 'add') {
+            const commentId = change.value.comment_id;
+            const commenterId = change.value.from?.id;
+            if (!commentId || commenterId === pageId) continue;
 
-          const matchedRule = rules.find((r) =>
-            r.keywords.some((kw: string) => commentText.includes(kw.toLowerCase()))
-          );
-
-          if (matchedRule) {
-            await sendCommentReply(
-              commentId,
-              'ຂອບໃຈທີ່ສົນໃຈ ND SPORTWEAR! ແອັດມິນສົ່ງລາຍລະອຽດໃຫ້ທາງ Inbox ແລ້ວເດີ້ 📩',
-              accessToken
-            );
+            await sendCommentReply(commentId, commentReplyText, accessToken);
           }
         }
       }

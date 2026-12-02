@@ -53,6 +53,10 @@ export default function AdminFacebookPage() {
   const [fbToken, setFbToken] = useState('');
   const [fbVerifyToken, setFbVerifyToken] = useState('nd_sportwear_verify_2026');
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(true);
+  const [commentAutoReplyEnabled, setCommentAutoReplyEnabled] = useState(true);
+  const [commentReplyText, setCommentReplyText] = useState(
+    'ຂອບໃຈທີ່ສົນໃຈ ND SPORTWEAR! 👕 ກະລຸນາທັກແຊັດ (Inbox) ເພື່ອສອບຖາມລາຍລະອຽດ ແລະ ສັ່ງຜະລິດໄດ້ເລີຍເດີ້ 📩'
+  );
   const [rules, setRules] = useState<AutoReplyRule[]>(DEFAULT_RULES);
 
   const [newKeywords, setNewKeywords] = useState('');
@@ -68,6 +72,10 @@ export default function AdminFacebookPage() {
       setFbToken(active.fbPageAccessToken || '');
       setFbVerifyToken(active.fbVerifyToken || 'nd_sportwear_verify_2026');
       setAutoReplyEnabled(active.fbAutoReplyEnabled ?? true);
+      setCommentAutoReplyEnabled(active.fbCommentAutoReplyEnabled ?? true);
+      if (active.fbCommentReplyText) {
+        setCommentReplyText(active.fbCommentReplyText);
+      }
       if (active.fbAutoReplyRules && active.fbAutoReplyRules.length > 0) {
         setRules(active.fbAutoReplyRules);
       }
@@ -125,6 +133,8 @@ export default function AdminFacebookPage() {
         fbVerifyToken,
         fbAutoReplyEnabled: autoReplyEnabled,
         fbAutoReplyRules: rules,
+        fbCommentAutoReplyEnabled: commentAutoReplyEnabled,
+        fbCommentReplyText,
       });
       setSavedMsg('ບັນທຶກການຕັ້ງຄ່າ Facebook API & Chatbot ສຳເລັດແລ້ວ!');
       setTimeout(() => setSavedMsg(null), 3500);
@@ -156,7 +166,7 @@ export default function AdminFacebookPage() {
     }
   };
 
-  const handleAddRule = () => {
+  const handleAddRule = async () => {
     if (!newKeywords.trim() || !newReply.trim()) return;
     const rule: AutoReplyRule = {
       id: `rule-${Date.now()}`,
@@ -167,13 +177,17 @@ export default function AdminFacebookPage() {
       replyText: newReply.trim(),
       isActive: true,
     };
-    setRules([...rules, rule]);
+    const updatedRules = [...rules, rule];
+    setRules(updatedRules);
     setNewKeywords('');
     setNewReply('');
+    await updateStore(store.id, { fbAutoReplyRules: updatedRules });
   };
 
-  const handleDeleteRule = (id: string) => {
-    setRules(rules.filter((r) => r.id !== id));
+  const handleDeleteRule = async (id: string) => {
+    const updatedRules = rules.filter((r) => r.id !== id);
+    setRules(updatedRules);
+    await updateStore(store.id, { fbAutoReplyRules: updatedRules });
   };
 
   if (loading) {
@@ -390,6 +404,40 @@ export default function AdminFacebookPage() {
               <span>ເພີ່ມກົດຕອບກັບ</span>
             </button>
           </div>
+        </div>
+
+        {/* 3. Comment Auto-Reply Section (Separate from Messenger Chatbot) */}
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 className="font-black text-sm text-slate-900 flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-amber-500" />
+              <span>3. ຕອບກັບຄອມເມັ້ນໃຕ້ໂພສອັດຕະໂນມັດ (Comment Auto-Reply)</span>
+            </h2>
+
+            <label className="inline-flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl cursor-pointer w-fit">
+              <input
+                type="checkbox"
+                checked={commentAutoReplyEnabled}
+                onChange={(e) => setCommentAutoReplyEnabled(e.target.checked)}
+                className="w-4 h-4 text-amber-500 rounded"
+              />
+              <span className="text-xs font-bold text-slate-700">
+                {commentAutoReplyEnabled ? '🟢 ເປີດຕອບຄອມເມັ້ນ' : '⚪ ປິດຕອບຄອມເມັ້ນ'}
+              </span>
+            </label>
+          </div>
+
+          <p className="text-[11px] text-slate-500">
+            ເມື່ອມີລູກຄ້າຄອມເມັ້ນໃຕ້ໂພສ ລະບົບຈະຕອບກັບດ້ວຍຂໍ້ຄວາມດຽວກັນທຸກຄອມເມັ້ນ ເພື່ອແຈ້ງໃຫ້ລູກຄ້າທັກແຊັດ:
+          </p>
+
+          <textarea
+            rows={2}
+            value={commentReplyText}
+            onChange={(e) => setCommentReplyText(e.target.value)}
+            placeholder="ຂອບໃຈທີ່ສົນໃຈ ND SPORTWEAR! ກະລຸນາທັກແຊັດ (Inbox)..."
+            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-amber-500 focus:outline-none"
+          />
         </div>
 
         <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">

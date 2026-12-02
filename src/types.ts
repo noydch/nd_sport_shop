@@ -45,6 +45,8 @@ export interface Store {
   fbVerifyToken?: string;
   fbAutoReplyEnabled?: boolean;
   fbAutoReplyRules?: AutoReplyRule[];
+  fbCommentAutoReplyEnabled?: boolean;
+  fbCommentReplyText?: string;
   createdAt?: string;
 }
 
