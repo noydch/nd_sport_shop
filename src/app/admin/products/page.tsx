@@ -5,7 +5,7 @@ import { Product, CollarOption } from '@/types';
 import { getCollarOptions, normalizeCollar } from '@/lib/services/collars-service';
 import { COLLAR_OPTIONS } from '@/data/collars';
 import { getProducts, createProduct, updateProduct, deleteProduct } from '@/lib/services/products-service';
-import { PlusCircle, Edit2, Trash2, X, Check, Eye, Shirt, Image as ImageIcon, Loader2, RefreshCw, AlertCircle } from 'lucide-react';
+import { PlusCircle, Edit2, Trash2, X, Check, Eye, Shirt, Image as ImageIcon, Loader2, RefreshCw, AlertCircle, Sparkles } from 'lucide-react';
 import { ImageDropzone } from '@/components/admin/ImageDropzone';
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
 
