@@ -134,7 +134,7 @@ export default function AdminFacebookPage() {
         fbAutoReplyEnabled: autoReplyEnabled,
         fbAutoReplyRules: rules,
         fbCommentAutoReplyEnabled: commentAutoReplyEnabled,
-        fbCommentReplyText,
+        fbCommentReplyText: commentReplyText,
       });
       setSavedMsg('ບັນທຶກການຕັ້ງຄ່າ Facebook API & Chatbot ສຳເລັດແລ້ວ!');
       setTimeout(() => setSavedMsg(null), 3500);
