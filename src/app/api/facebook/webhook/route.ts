@@ -143,6 +143,7 @@ export async function POST(req: Request) {
         const matchedRule = rules.find((r) =>
           r.keywords.some((kw: string) => lower.includes(kw.toLowerCase()))
         );
+        // 2
 
         const replyText = matchedRule
           ? matchedRule.replyText
