@@ -209,6 +209,33 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../src/app/api/facebook/auth/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/facebook/auth">> = Specific
+  const handler = {} as typeof import("../../src/app/api/facebook/auth/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/api/facebook/callback/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/facebook/callback">> = Specific
+  const handler = {} as typeof import("../../src/app/api/facebook/callback/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/api/facebook/subscribe/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/facebook/subscribe">> = Specific
+  const handler = {} as typeof import("../../src/app/api/facebook/subscribe/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../src/app/api/facebook/webhook/route.ts
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/facebook/webhook">> = Specific

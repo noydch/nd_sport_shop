@@ -45,7 +45,9 @@ export default function AdminFacebookPage() {
   const [store, setStore] = useState<Store>(DEFAULT_STORE);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [fbPageId, setFbPageId] = useState('');
   const [fbToken, setFbToken] = useState('');
@@ -69,6 +71,31 @@ export default function AdminFacebookPage() {
       if (active.fbAutoReplyRules && active.fbAutoReplyRules.length > 0) {
         setRules(active.fbAutoReplyRules);
       }
+
+      // Handle OAuth callback params
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const fbError = params.get('fb_error');
+        const fbConnected = params.get('fb_connected');
+        const pageId = params.get('page_id');
+        const pageToken = params.get('page_token');
+        const pageName = params.get('page_name');
+
+        if (fbError) {
+          setErrorMsg(fbError);
+        } else if (fbConnected === '1' && pageId && pageToken) {
+          setFbPageId(pageId);
+          setFbToken(pageToken);
+          await updateStore(active.id, {
+            fbPageId: pageId,
+            fbPageAccessToken: pageToken,
+            fbAutoReplyEnabled: true,
+          });
+          setSavedMsg(`ເຊື່ອມຕໍ່ເພຈ "${pageName || pageId}" ແລະ Subscribe Webhook ສຳເລັດແລ້ວ!`);
+          window.history.replaceState({}, '', '/admin/facebook');
+        }
+      }
+
       setLoading(false);
     };
     load();
@@ -103,6 +130,29 @@ export default function AdminFacebookPage() {
       setTimeout(() => setSavedMsg(null), 3500);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSubscribePage = async () => {
+    setSubscribing(true);
+    setErrorMsg(null);
+    setSavedMsg(null);
+    try {
+      const res = await fetch('/api/facebook/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pageAccessToken: fbToken }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'ເຊື່ອມຕໍ່ບໍ່ສຳເລັດ');
+      } else {
+        setSavedMsg(data.message);
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'ເກີດຂໍ້ຜິດພາດ');
+    } finally {
+      setSubscribing(false);
     }
   };
 
@@ -175,6 +225,13 @@ export default function AdminFacebookPage() {
         </div>
       )}
 
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-rose-600" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       {/* Webhook Info Box */}
       <div className="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 sm:p-5 space-y-2.5 text-xs">
         <div className="font-black text-brand-blue flex items-center gap-1.5">
@@ -220,10 +277,19 @@ export default function AdminFacebookPage() {
 
       {/* API Credentials Form */}
       <form onSubmit={handleSave} className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 text-xs">
-        <h2 className="font-black text-sm text-slate-900 flex items-center gap-2">
-          <Key className="w-4 h-4 text-[#1877F2]" />
-          <span>1. ຕັ້ງຄ່າການເຊື່ອມຕໍ່ Facebook Page ({store.name})</span>
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <h2 className="font-black text-sm text-slate-900 flex items-center gap-2">
+            <Key className="w-4 h-4 text-[#1877F2]" />
+            <span>1. ຕັ້ງຄ່າການເຊື່ອມຕໍ່ Facebook Page ({store.name})</span>
+          </h2>
+
+          <a
+            href="/api/facebook/auth"
+            className="inline-flex items-center justify-center gap-2 bg-[#1877F2] hover:bg-[#166fe5] text-white px-4 py-2 rounded-xl font-bold text-xs shadow-sm transition shrink-0"
+          >
+            <span>ເຊື່ອມຕໍ່ດ້ວຍ Facebook (1-Click Connect)</span>
+          </a>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -326,7 +392,17 @@ export default function AdminFacebookPage() {
           </div>
         </div>
 
-        <div className="pt-4 border-t border-slate-100 flex justify-end">
+        <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={handleSubscribePage}
+            disabled={subscribing || !fbToken}
+            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold text-xs shadow-sm transition disabled:opacity-50"
+          >
+            {subscribing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
+            <span>ເຊື່ອມຕໍ່ເພຈກັບ Webhook (Subscribe API)</span>
+          </button>
+
           <button
             type="submit"
             disabled={saving}

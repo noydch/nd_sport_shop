@@ -125,7 +125,12 @@ export const Footer: React.FC = () => {
 
         {/* Bottom bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-slate-500 text-[11px]">
-          <p>© {new Date().getFullYear()} ND SPORTWEAR. All rights reserved. ອອກແບບແລະຜະລິດເສື້ອພິມລາຍ.</p>
+          <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+            <p>© {new Date().getFullYear()} ND SPORTWEAR. All rights reserved. ອອກແບບແລະຜະລິດເສື້ອພິມລາຍ.</p>
+            <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono text-[10px] border border-slate-700">
+              v1.0.1
+            </span>
+          </div>
           
           <button
             onClick={scrollToTop}
