@@ -17,6 +17,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 
+const DEFAULT_COMMENT_REPLY =
+  'ຂອບໃຈທີ່ສົນໃຈ ND SPORTWEAR! 👕 ກະລຸນາທັກແຊັດ (Inbox) ເພື່ອສອບຖາມລາຍລະອຽດ ແລະ ສັ່ງຜະລິດໄດ້ເລີຍເດີ້ 📩';
+
 const DEFAULT_RULES: AutoReplyRule[] = [
   {
     id: 'rule-price',
@@ -55,7 +58,7 @@ export default function AdminFacebookPage() {
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(true);
   const [commentAutoReplyEnabled, setCommentAutoReplyEnabled] = useState(true);
   const [commentReplyText, setCommentReplyText] = useState(
-    'ຂອບໃຈທີ່ສົນໃຈ ND SPORTWEAR! 👕 ກະລຸນາທັກແຊັດ (Inbox) ເພື່ອສອບຖາມລາຍລະອຽດ ແລະ ສັ່ງຜະລິດໄດ້ເລີຍເດີ້ 📩'
+    'ສະບາຍດີເຈົ້າ😊 ສົນໃຈເຮັດເສື້ອສາມາດທັກເພຈ ຫຼື ເບີ 020 58872883 ໄດ້ເລີຍເດີເຈົ້າ👕📩'
   );
   const [rules, setRules] = useState<AutoReplyRule[]>(DEFAULT_RULES);
 
@@ -430,6 +433,24 @@ export default function AdminFacebookPage() {
           <p className="text-[11px] text-slate-500">
             ເມື່ອມີລູກຄ້າຄອມເມັ້ນໃຕ້ໂພສ ລະບົບຈະຕອບກັບດ້ວຍຂໍ້ຄວາມດຽວກັນທຸກຄອມເມັ້ນ ເພື່ອແຈ້ງໃຫ້ລູກຄ້າທັກແຊັດ:
           </p>
+
+          {/* Preset Selector: Default vs Custom */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setCommentReplyText(DEFAULT_COMMENT_REPLY)}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition ${
+                commentReplyText === DEFAULT_COMMENT_REPLY
+                  ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-amber-400'
+              }`}
+            >
+              ໃຊ້ຄ່າເລີ່ມຕົ້ນ (Default)
+            </button>
+            <span className="text-[11px] text-slate-400">
+              ຫຼື ພິມຂໍ້ຄວາມໃໝ່ດ້ານລຸ່ມແລ້ວກົດບັນທຶກ (ເກັບລົງ localStorage)
+            </span>
+          </div>
 
           <textarea
             rows={2}

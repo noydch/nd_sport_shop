@@ -21,7 +21,7 @@ async function sendTypingIndicator(recipientId: string, pageAccessToken: string)
         sender_action: 'typing_on',
       }),
     }
-  ).catch(() => {});
+  ).catch(() => { });
 }
 
 async function sendMessengerReply(
@@ -131,7 +131,7 @@ export async function POST(req: Request) {
       let commentAutoReplyEnabled = true;
       let commentReplyText =
         process.env.FB_COMMENT_REPLY_TEXT ||
-        'ຂອບໃຈທີ່ສົນໃຈ ND SPORTWEAR! 👕 ກະລຸນາທັກແຊັດ (Inbox) ເພື່ອສອບຖາມລາຍລະອຽດ ແລະ ສັ່ງຜະລິດໄດ້ເລີຍເດີ້ 📩';
+        'ສະບາຍດີເຈົ້າ😊 ສົນໃຈເຮັດເສື້ອສາມາດທັກເພຈ ຫຼື ເບີ 020 58872883 ໄດ້ເລີຍເດີເຈົ້າ👕📩';
       let rules = DEFAULT_RULES;
 
       // Load store-specific Facebook config if Supabase is configured
