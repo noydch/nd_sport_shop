@@ -180,17 +180,15 @@ export async function POST(req: Request) {
         const matchedRule = rules.find((r) =>
           r.keywords.some((kw: string) => lower.includes(kw.toLowerCase()))
         );
-        // Only reply if a configured keyword matches (let human admin handle other messages)
-        if (!matchedRule) {
-          console.log('[FB Webhook] No keyword matched, skipping auto-reply for:', messageText);
-          continue;
-        }
+        const replyText = matchedRule
+          ? matchedRule.replyText
+          : 'ສະບາຍດີເຈົ້າ ກະລຸນາລໍຖ້າແອັດມິນຈະຕອບກັບໄວໆນີ້ ຂໍຂອບໃຈ❤🙏';
 
         // Show "typing..." indicator and wait 1.5s for natural response timing
         await sendTypingIndicator(senderId, accessToken);
         await new Promise((resolve) => setTimeout(resolve, 1500));
 
-        await sendMessengerReply(senderId, matchedRule.replyText, accessToken, [
+        await sendMessengerReply(senderId, replyText, accessToken, [
           { content_type: 'text', title: '💰 ສອບຖາມລາຄາ', payload: 'ราคา' },
           { content_type: 'text', title: '📏 ຕາຕະລາງໄຊສ໌', payload: 'ไซส์' },
           { content_type: 'text', title: '🔥 ໂປຣໂມຊັ່ນ 10 ແຖມ 1', payload: 'โปรโมชั่น' },
