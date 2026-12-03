@@ -50,6 +50,7 @@ export interface Store {
   fbAutoReplyEnabled?: boolean;
   fbAutoReplyRules?: AutoReplyRule[];
   fbDefaultFallbackText?: string;
+  fbQuickReplies?: { title: string; payload: string }[];
   fbCommentAutoReplyEnabled?: boolean;
   fbCommentReplyText?: string;
   fbCommentTemplates?: { id: string; title: string; text: string }[];

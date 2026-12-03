@@ -20,28 +20,7 @@ import {
 const DEFAULT_COMMENT_REPLY =
   'ຂອບໃຈທີ່ສົນໃຈ ND SPORTWEAR! 👕 ກະລຸນາທັກແຊັດ (Inbox) ເພື່ອສອບຖາມລາຍລະອຽດ ແລະ ສັ່ງຜະລິດໄດ້ເລີຍເດີ້ 📩';
 
-const DEFAULT_RULES: AutoReplyRule[] = [
-  {
-    id: 'rule-price',
-    keywords: ['ราคา', 'ລາຄາ', 'เท่าไหร่', 'ເທົ່າໃດ'],
-    replyText:
-      'ສະບາຍດີ ND SPORTWEAR! 👕\nລາຄາຜະລິດຂຶ້ນກັບປະເພດຄໍ (ຄໍທຳມະດາ / ຄໍປົກ) ແລະ ເນື້ອຜ້າທີ່ເລືອກ. ແຈ້ງຈຳນວນທີ່ຕ້ອງການສັ່ງໄດ້ເລີຍ!',
-    isActive: true,
-  },
-  {
-    id: 'rule-size',
-    keywords: ['ไซส์', 'ໄຊສ໌', 'size', 'ขนาด'],
-    replyText:
-      '📏 ຕາຕະລາງໄຊສ໌ ND SPORTWEAR:\nXS (34") | S (36") | M (38") | L (40") | XL (42") | 2XL (44") | 3XL (46") | 4XL (48") | 5XL (50") | ++ (52")',
-    isActive: true,
-  },
-  {
-    id: 'rule-promo',
-    keywords: ['โปร', 'ໂປຣ', 'แถม', 'ແຖມ', '10 แถม 1'],
-    replyText: '🔥 ໂປຣໂມຊັ່ນພິເສດ: ສັ່ງ 10 ໂຕ ແຖມຟຣີ 1 ໂຕ! ພິມຊື່-ເບີຟຣີ ອອກແບບໃຫ້ຟຣີ!',
-    isActive: true,
-  },
-];
+const DEFAULT_RULES: AutoReplyRule[] = [];
 
 export default function AdminFacebookPage() {
   const { role } = useAuth();
@@ -81,6 +60,9 @@ export default function AdminFacebookPage() {
   ]);
   const [newTemplateTitle, setNewTemplateTitle] = useState('');
   const [newTemplateText, setNewTemplateText] = useState('');
+  const [quickReplies, setQuickReplies] = useState<{ title: string; payload: string }[]>([]);
+  const [newQuickTitle, setNewQuickTitle] = useState('');
+  const [newQuickPayload, setNewQuickPayload] = useState('');
   const [rules, setRules] = useState<AutoReplyRule[]>(DEFAULT_RULES);
 
   const [newKeywords, setNewKeywords] = useState('');
@@ -108,8 +90,11 @@ export default function AdminFacebookPage() {
       if (active.fbCommentTemplates && active.fbCommentTemplates.length > 0) {
         setCommentTemplates(active.fbCommentTemplates);
       }
-      if (active.fbAutoReplyRules && active.fbAutoReplyRules.length > 0) {
+      if (Array.isArray(active.fbAutoReplyRules)) {
         setRules(active.fbAutoReplyRules);
+      }
+      if (Array.isArray(active.fbQuickReplies)) {
+        setQuickReplies(active.fbQuickReplies);
       }
 
       // Handle OAuth callback params
@@ -174,6 +159,7 @@ export default function AdminFacebookPage() {
         fbCommentReplyText: commentReplyText,
         fbDefaultFallbackText: defaultFallbackText,
         fbCommentTemplates: commentTemplates,
+        fbQuickReplies: quickReplies,
       });
       setSavedMsg('ບັນທຶກການຕັ້ງຄ່າ Facebook API & Chatbot ສຳເລັດແລ້ວ!');
       setTimeout(() => setSavedMsg(null), 3500);
@@ -481,6 +467,69 @@ export default function AdminFacebookPage() {
               className="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white focus:border-emerald-500 focus:outline-none text-xs"
             />
           </div>
+
+          {/* Quick Replies Manager (Buttons above Messenger keyboard) */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <span className="font-bold text-slate-800 text-xs block">
+              ປຸ່ມກົດດ່ວນໃນ Messenger (Quick Replies — ຈະສະແດງເທິງແປ້ນພິມລູກຄ້າ, ລົບອອກໝົດໄດ້ຖ້າບໍ່ຢາກໃຫ້ສະແດງ):
+            </span>
+            {quickReplies.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {quickReplies.map((q, idx) => (
+                  <div
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-300 text-xs font-bold text-slate-700"
+                  >
+                    <span>{q.title}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQuickReplies((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="text-slate-400 hover:text-rose-600"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                placeholder="ຊື່ປຸ່ມ (ເຊັ່ນ: 💰 ສອບຖາມລາຄາ)"
+                value={newQuickTitle}
+                onChange={(e) => setNewQuickTitle(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:border-brand-blue focus:outline-none"
+              />
+              <input
+                type="text"
+                placeholder="ຄຳທີ່ສົ່ງເຂົ້າບັອດ (ເຊັ່ນ: ລາຄາ)"
+                value={newQuickPayload}
+                onChange={(e) => setNewQuickPayload(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:border-brand-blue focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newQuickTitle.trim()) return;
+                  setQuickReplies((prev) => [
+                    ...prev,
+                    {
+                      title: newQuickTitle.trim(),
+                      payload: newQuickPayload.trim() || newQuickTitle.trim(),
+                    },
+                  ]);
+                  setNewQuickTitle('');
+                  setNewQuickPayload('');
+                }}
+                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>ເພີ່ມປຸ່ມກົດດ່ວນ</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* 3. Comment Auto-Reply Section (Separate from Messenger Chatbot) */}
@@ -519,11 +568,10 @@ export default function AdminFacebookPage() {
                 return (
                   <div
                     key={tpl.id}
-                    className={`p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${
-                      isSelected
+                    className={`p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${isSelected
                         ? 'bg-amber-50 border-amber-400 shadow-xs'
                         : 'bg-slate-50 border-slate-200'
-                    }`}
+                      }`}
                   >
                     <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
@@ -546,11 +594,10 @@ export default function AdminFacebookPage() {
                     <button
                       type="button"
                       onClick={() => setCommentReplyText(tpl.text)}
-                      className={`w-full py-1.5 rounded-lg text-[11px] font-bold transition ${
-                        isSelected
+                      className={`w-full py-1.5 rounded-lg text-[11px] font-bold transition ${isSelected
                           ? 'bg-amber-500 text-white'
                           : 'bg-white text-slate-700 border border-slate-200 hover:border-amber-400'
-                      }`}
+                        }`}
                     >
                       {isSelected ? '✓ ກຳລັງໃຊ້ເປັນ Default' : 'ເລືອກໃຊ້ເປັນ Default'}
                     </button>

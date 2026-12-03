@@ -82,23 +82,7 @@ async function sendCommentReply(commentId: string, message: string, pageAccessTo
   }
 }
 
-const DEFAULT_RULES = [
-  {
-    keywords: ['ราคา', 'ລາຄາ', 'เท่าไหร่', 'ເທົ່າໃດ', 'price'],
-    replyText:
-      'ສະບາຍດີ ND SPORTWEAR! 👕\nສຳລັບລາຄາຜະລິດຂຶ້ນກັບປະເພດຄໍ (ຄໍທຳມະດາ / ຄໍປົກ) ແລະ ເນື້ອຜ້າທີ່ເລືອກ.\nສາມາດເບິ່ງແບບເສື້ອ ແລະ ຕາຕະລາງໄຊສ໌ໄດ້ທີ່ໜ້າເວັບ ຫຼື ແຈ້ງຈຳນວນທີ່ຕ້ອງການສັ່ງໄດ້ເລີຍ!',
-  },
-  {
-    keywords: ['ไซส์', 'ໄຊສ໌', 'size', 'ขนาด', 'รอบอก'],
-    replyText:
-      '📏 ຕາຕະລາງໄຊສ໌ ND SPORTWEAR:\nXS (34") | S (36") | M (38") | L (40") | XL (42") | 2XL (44") | 3XL (46") | 4XL (48") | 5XL (50") | ++ (52")\nພິມຊື່ & ເບີຟຣີທຸກໂຕ!',
-  },
-  {
-    keywords: ['โปร', 'ໂປຣ', 'แถม', 'ແຖມ', '10 แถม 1', '10 ແຖມ 1'],
-    replyText:
-      '🔥 ໂປຣໂມຊັ່ນພິເສດ: ສັ່ງ 10 ໂຕ ແຖມຟຣີ 1 ໂຕ! ພິມຊື່-ເບີຟຣີ ອອກແບບໃຫ້ຟຣີ!',
-  },
-];
+const DEFAULT_RULES: { keywords: string[]; replyText: string }[] = [];
 
 // GET: Meta Webhook Verification
 export async function GET(req: Request) {
@@ -136,6 +120,7 @@ export async function POST(req: Request) {
         'ສະບາຍດີເຈົ້າ😊 ສົນໃຈເຮັດເສື້ອສາມາດທັກເພຈ ຫຼື ເບີ 020 58872883 ໄດ້ເລີຍເດີເຈົ້າ👕📩';
       let defaultFallbackText =
         'ສະບາຍດີເຈົ້າ ກະລຸນາລໍຖ້າແອັດມິນຈະຕອບກັບໄວໆນີ້ ຂໍຂອບໃຈ❤🙏';
+      let quickReplies: { content_type: 'text'; title: string; payload: string }[] | undefined = undefined;
       let rules = DEFAULT_RULES;
 
       // Load store-specific Facebook config if Supabase is configured
@@ -144,7 +129,7 @@ export async function POST(req: Request) {
           const { data: store } = await supabase
             .from('stores')
             .select(
-              'fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules, fb_comment_auto_reply_enabled, fb_comment_reply_text, fb_default_fallback_text, fb_bot_expires_at'
+              'fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules, fb_comment_auto_reply_enabled, fb_comment_reply_text, fb_default_fallback_text, fb_quick_replies, fb_bot_expires_at'
             )
             .eq('fb_page_id', pageId)
             .single();
@@ -167,8 +152,15 @@ export async function POST(req: Request) {
             if (store.fb_default_fallback_text) {
               defaultFallbackText = store.fb_default_fallback_text;
             }
-            if (Array.isArray(store.fb_auto_reply_rules) && store.fb_auto_reply_rules.length > 0) {
+            if (Array.isArray(store.fb_auto_reply_rules)) {
               rules = store.fb_auto_reply_rules.filter((r: any) => r.isActive !== false);
+            }
+            if (Array.isArray(store.fb_quick_replies) && store.fb_quick_replies.length > 0) {
+              quickReplies = store.fb_quick_replies.map((q: any) => ({
+                content_type: 'text' as const,
+                title: q.title,
+                payload: q.payload || q.title,
+              }));
             }
           }
         } catch (dbErr) {
@@ -185,12 +177,14 @@ export async function POST(req: Request) {
       for (const event of entry.messaging || []) {
         const senderId = event.sender?.id;
         const messageText = (event.message?.text || event.postback?.payload || '').trim();
-        if (!senderId || !messageText || event.message?.is_echo) continue;
+        const hasAttachments =
+          Array.isArray(event.message?.attachments) && event.message.attachments.length > 0;
+        if (!senderId || (!messageText && !hasAttachments) || event.message?.is_echo) continue;
 
         const lower = messageText.toLowerCase();
-        const matchedRule = rules.find((r) =>
-          r.keywords.some((kw: string) => lower.includes(kw.toLowerCase()))
-        );
+        const matchedRule = messageText
+          ? rules.find((r) => r.keywords.some((kw: string) => lower.includes(kw.toLowerCase())))
+          : undefined;
         if (!matchedRule) {
           const cooldownKey = `${pageId}:${senderId}`;
           const lastSentAt = fallbackCooldownMap.get(cooldownKey) || 0;
@@ -207,11 +201,7 @@ export async function POST(req: Request) {
         await sendTypingIndicator(senderId, accessToken);
         await new Promise((resolve) => setTimeout(resolve, 1500));
 
-        await sendMessengerReply(senderId, replyText, accessToken, [
-          { content_type: 'text', title: '💰 ສອບຖາມລາຄາ', payload: 'ราคา' },
-          { content_type: 'text', title: '📏 ຕາຕະລາງໄຊສ໌', payload: 'ไซส์' },
-          { content_type: 'text', title: '🔥 ໂປຣໂມຊັ່ນ 10 ແຖມ 1', payload: 'โปรโมชั่น' },
-        ]);
+        await sendMessengerReply(senderId, replyText, accessToken, quickReplies);
       }
 
       // 2. Handle Page Post Comments (Auto-Reply to every new comment with single configured message)
