@@ -115,6 +115,20 @@ export const updateStore = async (id: string, updates: Partial<Store>): Promise<
       if (updates.tiktokUrl !== undefined) payload.tiktok_url = updates.tiktokUrl;
       if (updates.themeColor !== undefined) payload.theme_color = updates.themeColor;
       if (updates.isActive !== undefined) payload.is_active = updates.isActive;
+      if (updates.fbPageId !== undefined) payload.fb_page_id = updates.fbPageId;
+      if (updates.fbPageName !== undefined) payload.fb_page_name = updates.fbPageName;
+      if (updates.fbPagePicture !== undefined) payload.fb_page_picture = updates.fbPagePicture;
+      if (updates.fbPageAccessToken !== undefined) payload.fb_page_access_token = updates.fbPageAccessToken;
+      if (updates.fbVerifyToken !== undefined) payload.fb_verify_token = updates.fbVerifyToken;
+      if (updates.fbAutoReplyEnabled !== undefined) payload.fb_auto_reply_enabled = updates.fbAutoReplyEnabled;
+      if (updates.fbAutoReplyRules !== undefined) payload.fb_auto_reply_rules = updates.fbAutoReplyRules;
+      if (updates.fbDefaultFallbackText !== undefined) payload.fb_default_fallback_text = updates.fbDefaultFallbackText;
+      if (updates.fbQuickReplies !== undefined) payload.fb_quick_replies = updates.fbQuickReplies;
+      if (updates.fbCommentAutoReplyEnabled !== undefined) payload.fb_comment_auto_reply_enabled = updates.fbCommentAutoReplyEnabled;
+      if (updates.fbCommentReplyText !== undefined) payload.fb_comment_reply_text = updates.fbCommentReplyText;
+      if (updates.fbCommentTemplates !== undefined) payload.fb_comment_templates = updates.fbCommentTemplates;
+      if (updates.fbBotPlan !== undefined) payload.fb_bot_plan = updates.fbBotPlan;
+      if (updates.fbBotExpiresAt !== undefined) payload.fb_bot_expires_at = updates.fbBotExpiresAt;
 
       const { data, error } = await supabase
         .from('stores')
