@@ -39,9 +39,9 @@ export async function GET(req: Request) {
       );
     }
 
-    // 2. Fetch Pages managed by the user
+    // 2. Fetch Pages managed by the user (with profile picture)
     const pagesRes = await fetch(
-      `https://graph.facebook.com/v19.0/me/accounts?access_token=${encodeURIComponent(tokenData.access_token)}`
+      `https://graph.facebook.com/v19.0/me/accounts?fields=id,name,access_token,picture{url}&access_token=${encodeURIComponent(tokenData.access_token)}`
     );
     const pagesData = await pagesRes.json();
     const firstPage = pagesData?.data?.[0];
@@ -62,6 +62,7 @@ export async function GET(req: Request) {
       fb_connected: '1',
       page_id: firstPage.id,
       page_name: firstPage.name || '',
+      page_picture: firstPage.picture?.data?.url || '',
       page_token: firstPage.access_token,
     });
 

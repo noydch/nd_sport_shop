@@ -53,6 +53,8 @@ export default function AdminFacebookPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [fbPageId, setFbPageId] = useState('');
+  const [fbPageName, setFbPageName] = useState('');
+  const [fbPagePicture, setFbPagePicture] = useState('');
   const [fbToken, setFbToken] = useState('');
   const [fbVerifyToken, setFbVerifyToken] = useState('nd_sportwear_verify_2026');
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(true);
@@ -60,6 +62,25 @@ export default function AdminFacebookPage() {
   const [commentReplyText, setCommentReplyText] = useState(
     'ສະບາຍດີເຈົ້າ😊 ສົນໃຈເຮັດເສື້ອສາມາດທັກເພຈ ຫຼື ເບີ 020 58872883 ໄດ້ເລີຍເດີເຈົ້າ👕📩'
   );
+  const [defaultFallbackText, setDefaultFallbackText] = useState(
+    'ສະບາຍດີເຈົ້າ ກະລຸນາລໍຖ້າແອັດມິນຈະຕອບກັບໄວໆນີ້ ຂໍຂອບໃຈ❤🙏'
+  );
+  const [commentTemplates, setCommentTemplates] = useState<
+    { id: string; title: string; text: string }[]
+  >([
+    {
+      id: 'tpl-default',
+      title: 'ຄ່າເລີ່ມຕົ້ນ (Default)',
+      text: 'ສະບາຍດີເຈົ້າ😊 ສົນໃຈເຮັດເສື້ອສາມາດທັກເພຈ ຫຼື ເບີ 020 58872883 ໄດ້ເລີຍເດີເຈົ້າ👕📩',
+    },
+    {
+      id: 'tpl-promo',
+      title: 'ໂປຣໂມຊັ່ນ 10 ແຖມ 1',
+      text: '🔥 ໂປຣພິເສດ ສັ່ງ 10 ໂຕ ແຖມຟຣີ 1 ໂຕ! ກະລຸນາທັກແຊັດ (Inbox) ເພື່ອອອກແບບຟຣີເລີຍເຈົ້າ 👕📩',
+    },
+  ]);
+  const [newTemplateTitle, setNewTemplateTitle] = useState('');
+  const [newTemplateText, setNewTemplateText] = useState('');
   const [rules, setRules] = useState<AutoReplyRule[]>(DEFAULT_RULES);
 
   const [newKeywords, setNewKeywords] = useState('');
@@ -72,12 +93,20 @@ export default function AdminFacebookPage() {
       const active = stores[0] || DEFAULT_STORE;
       setStore(active);
       setFbPageId(active.fbPageId || '');
+      setFbPageName(active.fbPageName || '');
+      setFbPagePicture(active.fbPagePicture || '');
       setFbToken(active.fbPageAccessToken || '');
       setFbVerifyToken(active.fbVerifyToken || 'nd_sportwear_verify_2026');
       setAutoReplyEnabled(active.fbAutoReplyEnabled ?? true);
       setCommentAutoReplyEnabled(active.fbCommentAutoReplyEnabled ?? true);
       if (active.fbCommentReplyText) {
         setCommentReplyText(active.fbCommentReplyText);
+      }
+      if (active.fbDefaultFallbackText) {
+        setDefaultFallbackText(active.fbDefaultFallbackText);
+      }
+      if (active.fbCommentTemplates && active.fbCommentTemplates.length > 0) {
+        setCommentTemplates(active.fbCommentTemplates);
       }
       if (active.fbAutoReplyRules && active.fbAutoReplyRules.length > 0) {
         setRules(active.fbAutoReplyRules);
@@ -90,15 +119,20 @@ export default function AdminFacebookPage() {
         const fbConnected = params.get('fb_connected');
         const pageId = params.get('page_id');
         const pageToken = params.get('page_token');
-        const pageName = params.get('page_name');
+        const pageName = params.get('page_name') || '';
+        const pagePicture = params.get('page_picture') || '';
 
         if (fbError) {
           setErrorMsg(fbError);
         } else if (fbConnected === '1' && pageId && pageToken) {
           setFbPageId(pageId);
+          setFbPageName(pageName);
+          setFbPagePicture(pagePicture);
           setFbToken(pageToken);
           await updateStore(active.id, {
             fbPageId: pageId,
+            fbPageName: pageName,
+            fbPagePicture: pagePicture,
             fbPageAccessToken: pageToken,
             fbAutoReplyEnabled: true,
           });
@@ -138,6 +172,8 @@ export default function AdminFacebookPage() {
         fbAutoReplyRules: rules,
         fbCommentAutoReplyEnabled: commentAutoReplyEnabled,
         fbCommentReplyText: commentReplyText,
+        fbDefaultFallbackText: defaultFallbackText,
+        fbCommentTemplates: commentTemplates,
       });
       setSavedMsg('ບັນທຶກການຕັ້ງຄ່າ Facebook API & Chatbot ສຳເລັດແລ້ວ!');
       setTimeout(() => setSavedMsg(null), 3500);
@@ -297,50 +333,51 @@ export default function AdminFacebookPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <h2 className="font-black text-sm text-slate-900 flex items-center gap-2">
             <Key className="w-4 h-4 text-[#1877F2]" />
-            <span>1. ຕັ້ງຄ່າການເຊື່ອມຕໍ່ Facebook Page ({store.name})</span>
+            <span>1. ການເຊື່ອມຕໍ່ Facebook Page ({store.name})</span>
           </h2>
 
           <a
             href="/api/facebook/auth"
             className="inline-flex items-center justify-center gap-2 bg-[#1877F2] hover:bg-[#166fe5] text-white px-4 py-2 rounded-xl font-bold text-xs shadow-sm transition shrink-0"
           >
-            <span>ເຊື່ອມຕໍ່ດ້ວຍ Facebook (1-Click Connect)</span>
+            <span>{fbPageId ? 'ປ່ຽນເພຈ / ເຊື່ອມຕໍ່ໃໝ່' : 'ເຊື່ອມຕໍ່ດ້ວຍ Facebook (1-Click Connect)'}</span>
           </a>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="font-bold text-slate-700 block mb-1">Facebook Page ID</label>
-            <input
-              type="text"
-              placeholder="ຕົວຢ່າງ: 102938475610293"
-              value={fbPageId}
-              onChange={(e) => setFbPageId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-mono focus:border-[#1877F2] focus:outline-none"
-            />
+        {fbPageId ? (
+          <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              {fbPagePicture ? (
+                <img
+                  src={fbPagePicture}
+                  alt={fbPageName || 'Facebook Page'}
+                  className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-[#1877F2] text-white flex items-center justify-center font-black text-base shrink-0">
+                  FB
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-black text-sm text-slate-900 truncate">
+                    {fbPageName || 'ND SPORTWEAR'}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
+                    ✓ ເຊື່ອມຕໍ່ແລ້ວ
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono text-slate-500 block mt-0.5">
+                  Page ID: {fbPageId}
+                </span>
+              </div>
+            </div>
           </div>
-
-          <div>
-            <label className="font-bold text-slate-700 block mb-1">Webhook Verify Token</label>
-            <input
-              type="text"
-              value={fbVerifyToken}
-              onChange={(e) => setFbVerifyToken(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-mono focus:border-[#1877F2] focus:outline-none"
-            />
+        ) : (
+          <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-slate-500">
+            ຍັງບໍ່ໄດ້ເຊື່ອມຕໍ່ເພຈ Facebook — ກົດປຸ່ມສີຟ້າ <strong>"ເຊື່ອມຕໍ່ດ້ວຍ Facebook"</strong> ດ້ານເທິງເພື່ອເຊື່ອມຕໍ່ອັດຕະໂນມັດ
           </div>
-        </div>
-
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Page Access Token (ຈາກ Meta App)</label>
-          <textarea
-            rows={2}
-            placeholder="EAAxxxxxxxxxxxxxxxxxxxxxxxx..."
-            value={fbToken}
-            onChange={(e) => setFbToken(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-mono text-[11px] focus:border-[#1877F2] focus:outline-none"
-          />
-        </div>
+        )}
 
         {/* Auto-Reply Rules Section */}
         <div className="pt-4 border-t border-slate-100 space-y-3">
@@ -407,6 +444,20 @@ export default function AdminFacebookPage() {
               <span>ເພີ່ມກົດຕອບກັບ</span>
             </button>
           </div>
+
+          {/* Default Fallback Greeting (when no keyword matches) */}
+          <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2">
+            <label className="font-bold text-emerald-900 text-xs block">
+              ຂໍ້ຄວາມຕ້ອນຮັບເລີ່ມຕົ້ນ (Default Fallback — ເມື່ອລູກຄ້າທັກມາຄັ້ງທຳອິດ ຫຼື ບໍ່ກົງຄีย์ເວີດ):
+            </label>
+            <textarea
+              rows={2}
+              value={defaultFallbackText}
+              onChange={(e) => setDefaultFallbackText(e.target.value)}
+              placeholder="ສະບາຍດີເຈົ້າ ກະລຸນາລໍຖ້າແອັດມິນຈະຕອບກັບໄວໆນີ້..."
+              className="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white focus:border-emerald-500 focus:outline-none text-xs"
+            />
+          </div>
         </div>
 
         {/* 3. Comment Auto-Reply Section (Separate from Messenger Chatbot) */}
@@ -434,31 +485,109 @@ export default function AdminFacebookPage() {
             ເມື່ອມີລູກຄ້າຄອມເມັ້ນໃຕ້ໂພສ ລະບົບຈະຕອບກັບດ້ວຍຂໍ້ຄວາມດຽວກັນທຸກຄອມເມັ້ນ ເພື່ອແຈ້ງໃຫ້ລູກຄ້າທັກແຊັດ:
           </p>
 
-          {/* Preset Selector: Default vs Custom */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setCommentReplyText(DEFAULT_COMMENT_REPLY)}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition ${
-                commentReplyText === DEFAULT_COMMENT_REPLY
-                  ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-amber-400'
-              }`}
-            >
-              ໃຊ້ຄ່າເລີ່ມຕົ້ນ (Default)
-            </button>
-            <span className="text-[11px] text-slate-400">
-              ຫຼື ພິມຂໍ້ຄວາມໃໝ່ດ້ານລຸ່ມແລ້ວກົດບັນທຶກ (ເກັບລົງ localStorage)
+          {/* Saved Comment Templates */}
+          <div className="space-y-2">
+            <span className="font-bold text-slate-700 text-xs block">
+              ຮູບແບບຂໍ້ຄວາມທີ່ບັນທຶກໄວ້ (ເລືອກຕົວໃດເປັນ Default ໄດ້):
             </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {commentTemplates.map((tpl) => {
+                const isSelected = commentReplyText === tpl.text;
+                return (
+                  <div
+                    key={tpl.id}
+                    className={`p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${
+                      isSelected
+                        ? 'bg-amber-50 border-amber-400 shadow-xs'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-xs text-slate-800">{tpl.title}</span>
+                        {commentTemplates.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCommentTemplates((prev) => prev.filter((t) => t.id !== tpl.id))
+                            }
+                            className="p-1 rounded text-slate-400 hover:text-rose-600 transition"
+                            title="ລົບຮູບແບບນີ້"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-600 line-clamp-2">{tpl.text}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCommentReplyText(tpl.text)}
+                      className={`w-full py-1.5 rounded-lg text-[11px] font-bold transition ${
+                        isSelected
+                          ? 'bg-amber-500 text-white'
+                          : 'bg-white text-slate-700 border border-slate-200 hover:border-amber-400'
+                      }`}
+                    >
+                      {isSelected ? '✓ ກຳລັງໃຊ້ເປັນ Default' : 'ເລືອກໃຊ້ເປັນ Default'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          <textarea
-            rows={2}
-            value={commentReplyText}
-            onChange={(e) => setCommentReplyText(e.target.value)}
-            placeholder="ຂອບໃຈທີ່ສົນໃຈ ND SPORTWEAR! ກະລຸນາທັກແຊັດ (Inbox)..."
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-amber-500 focus:outline-none"
-          />
+          {/* Add New Comment Template */}
+          <div className="p-3.5 rounded-xl border border-dashed border-slate-300 bg-white space-y-2">
+            <span className="font-bold text-slate-700 text-xs block">
+              + ເພີ່ມຮູບແບບຂໍ້ຄວາມຄອມເມັ້ນໃໝ່:
+            </span>
+            <input
+              type="text"
+              placeholder="ຊື່ຮູບແບບ (ເຊັ່ນ: ຕອບຊ່ວງໂປຣ, ຕອບທົ່ວໄປ)"
+              value={newTemplateTitle}
+              onChange={(e) => setNewTemplateTitle(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 focus:border-amber-500 focus:outline-none text-xs"
+            />
+            <textarea
+              rows={2}
+              placeholder="ຂໍ້ຄວາມຕອບຄອມເມັ້ນ..."
+              value={newTemplateText}
+              onChange={(e) => setNewTemplateText(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 focus:border-amber-500 focus:outline-none text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!newTemplateTitle.trim() || !newTemplateText.trim()) return;
+                const tpl = {
+                  id: `tpl-${Date.now()}`,
+                  title: newTemplateTitle.trim(),
+                  text: newTemplateText.trim(),
+                };
+                setCommentTemplates((prev) => [...prev, tpl]);
+                setNewTemplateTitle('');
+                setNewTemplateText('');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] transition"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>ບັນທຶກຮູບແບບນີ້</span>
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            <span className="font-bold text-slate-700 text-xs block">
+              ຂໍ້ຄວາມ Default ທີ່ກຳລັງໃຊ້ງານ:
+            </span>
+            <textarea
+              rows={2}
+              value={commentReplyText}
+              onChange={(e) => setCommentReplyText(e.target.value)}
+              placeholder="ຂອບໃຈທີ່ສົນໃຈ ND SPORTWEAR! ກະລຸນາທັກແຊັດ (Inbox)..."
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-amber-500 focus:outline-none"
+            />
+          </div>
         </div>
 
         <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">

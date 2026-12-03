@@ -134,6 +134,8 @@ export async function POST(req: Request) {
       let commentReplyText =
         process.env.FB_COMMENT_REPLY_TEXT ||
         'ສະບາຍດີເຈົ້າ😊 ສົນໃຈເຮັດເສື້ອສາມາດທັກເພຈ ຫຼື ເບີ 020 58872883 ໄດ້ເລີຍເດີເຈົ້າ👕📩';
+      let defaultFallbackText =
+        'ສະບາຍດີເຈົ້າ ກະລຸນາລໍຖ້າແອັດມິນຈະຕອບກັບໄວໆນີ້ ຂໍຂອບໃຈ❤🙏';
       let rules = DEFAULT_RULES;
 
       // Load store-specific Facebook config if Supabase is configured
@@ -142,7 +144,7 @@ export async function POST(req: Request) {
           const { data: store } = await supabase
             .from('stores')
             .select(
-              'fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules, fb_comment_auto_reply_enabled, fb_comment_reply_text'
+              'fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules, fb_comment_auto_reply_enabled, fb_comment_reply_text, fb_default_fallback_text'
             )
             .eq('fb_page_id', pageId)
             .single();
@@ -157,6 +159,9 @@ export async function POST(req: Request) {
             }
             if (store.fb_comment_reply_text) {
               commentReplyText = store.fb_comment_reply_text;
+            }
+            if (store.fb_default_fallback_text) {
+              defaultFallbackText = store.fb_default_fallback_text;
             }
             if (Array.isArray(store.fb_auto_reply_rules) && store.fb_auto_reply_rules.length > 0) {
               rules = store.fb_auto_reply_rules.filter((r: any) => r.isActive !== false);
@@ -192,9 +197,7 @@ export async function POST(req: Request) {
           fallbackCooldownMap.set(cooldownKey, Date.now());
         }
 
-        const replyText = matchedRule
-          ? matchedRule.replyText
-          : 'ສະບາຍດີເຈົ້າ ກະລຸນາລໍຖ້າແອັດມິນຈະຕອບກັບໄວໆນີ້ ຂໍຂອບໃຈ❤🙏';
+        const replyText = matchedRule ? matchedRule.replyText : defaultFallbackText;
 
         // Show "typing..." indicator and wait 1.5s for natural response timing
         await sendTypingIndicator(senderId, accessToken);

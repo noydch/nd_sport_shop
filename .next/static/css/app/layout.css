@@ -1598,6 +1598,9 @@ video {
   --tw-bg-opacity: 1;
   background-color: rgb(236 253 245 / var(--tw-bg-opacity, 1));
 }
+.bg-emerald-50\/70 {
+  background-color: rgb(236 253 245 / 0.7);
+}
 .bg-emerald-500 {
   --tw-bg-opacity: 1;
   background-color: rgb(16 185 129 / var(--tw-bg-opacity, 1));
@@ -2618,6 +2621,10 @@ html {
   --tw-border-opacity: 1;
   border-color: rgb(37 211 102 / var(--tw-border-opacity, 1));
 }
+.hover\:border-amber-400:hover {
+  --tw-border-opacity: 1;
+  border-color: rgb(251 191 36 / var(--tw-border-opacity, 1));
+}
 .hover\:border-blue-200:hover {
   --tw-border-opacity: 1;
   border-color: rgb(191 219 254 / var(--tw-border-opacity, 1));
@@ -2822,10 +2829,6 @@ html {
   --tw-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --tw-shadow-colored: 0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-}
-.focus\:border-\[\#1877F2\]:focus {
-  --tw-border-opacity: 1;
-  border-color: rgb(24 119 242 / var(--tw-border-opacity, 1));
 }
 .focus\:border-amber-500:focus {
   --tw-border-opacity: 1;

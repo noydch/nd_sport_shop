@@ -41,12 +41,16 @@ export interface Store {
   themeColor?: string;
   isActive: boolean;
   fbPageId?: string;
+  fbPageName?: string;
+  fbPagePicture?: string;
   fbPageAccessToken?: string;
   fbVerifyToken?: string;
   fbAutoReplyEnabled?: boolean;
   fbAutoReplyRules?: AutoReplyRule[];
+  fbDefaultFallbackText?: string;
   fbCommentAutoReplyEnabled?: boolean;
   fbCommentReplyText?: string;
+  fbCommentTemplates?: { id: string; title: string; text: string }[];
   createdAt?: string;
 }
 
