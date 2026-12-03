@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 
 export async function GET(req: Request) {
   const { searchParams, origin } = new URL(req.url);
@@ -57,6 +58,24 @@ export async function GET(req: Request) {
       `https://graph.facebook.com/v19.0/${firstPage.id}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,feed&access_token=${encodeURIComponent(firstPage.access_token)}`,
       { method: 'POST' }
     );
+
+    // 4. Save Page ID & Access Token directly to Supabase on the server
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey =
+      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (supabaseUrl && supabaseKey) {
+      const supabase = createClient(supabaseUrl, supabaseKey);
+      await supabase
+        .from('stores')
+        .update({
+          fb_page_id: firstPage.id,
+          fb_page_name: firstPage.name || '',
+          fb_page_picture: firstPage.picture?.data?.url || '',
+          fb_page_access_token: firstPage.access_token,
+          fb_auto_reply_enabled: true,
+        })
+        .eq('slug', 'nd-sportwear');
+    }
 
     const params = new URLSearchParams({
       fb_connected: '1',

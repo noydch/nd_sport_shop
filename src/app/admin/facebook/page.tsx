@@ -336,12 +336,35 @@ export default function AdminFacebookPage() {
             <span>1. ການເຊື່ອມຕໍ່ Facebook Page ({store.name})</span>
           </h2>
 
-          <a
-            href="/api/facebook/auth"
-            className="inline-flex items-center justify-center gap-2 bg-[#1877F2] hover:bg-[#166fe5] text-white px-4 py-2 rounded-xl font-bold text-xs shadow-sm transition shrink-0"
-          >
-            <span>{fbPageId ? 'ປ່ຽນເພຈ / ເຊື່ອມຕໍ່ໃໝ່' : 'ເຊື່ອມຕໍ່ດ້ວຍ Facebook (1-Click Connect)'}</span>
-          </a>
+          {fbPageId ? (
+            <button
+              type="button"
+              onClick={async () => {
+                setFbPageId('');
+                setFbPageName('');
+                setFbPagePicture('');
+                setFbToken('');
+                await updateStore(store.id, {
+                  fbPageId: '',
+                  fbPageName: '',
+                  fbPagePicture: '',
+                  fbPageAccessToken: '',
+                });
+                setSavedMsg('ຍົກເລີກການເຊື່ອມຕໍ່ເພຈ Facebook ສຳເລັດແລ້ວ!');
+                setTimeout(() => setSavedMsg(null), 3000);
+              }}
+              className="inline-flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl font-bold text-xs shadow-sm transition shrink-0"
+            >
+              <span>ຍົກເລີກການເຊື່ອມຕໍ່ (Disconnect)</span>
+            </button>
+          ) : (
+            <a
+              href="/api/facebook/auth"
+              className="inline-flex items-center justify-center gap-2 bg-[#1877F2] hover:bg-[#166fe5] text-white px-4 py-2 rounded-xl font-bold text-xs shadow-sm transition shrink-0"
+            >
+              <span>ເຊື່ອມຕໍ່ດ້ວຍ Facebook (1-Click Connect)</span>
+            </a>
+          )}
         </div>
 
         {fbPageId ? (
