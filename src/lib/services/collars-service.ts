@@ -1,4 +1,4 @@
-import { CollarType } from '@/types';
+import { CollarType, CollarOption } from '@/types';
 import { supabase, isSupabaseConfigured } from '../supabase/client';
 
 const STORAGE_KEY = 'nd_collars_data';
@@ -111,9 +111,16 @@ export async function deleteCollar(id: string): Promise<void> {
   }
 }
 
-export async function getCollarOptions(shopId?: string): Promise<string[]> {
+export async function getCollarOptions(shopId?: string): Promise<CollarOption[]> {
   const collars = await getCollars(shopId);
-  return collars.filter((c) => c.isActive).map((c) => c.name);
+  return collars
+    .filter((c) => c.isActive)
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      description: c.description || '',
+      extraPrice: c.extraPrice || 0,
+    }));
 }
 
 export function normalizeCollar(collar?: string): string {
