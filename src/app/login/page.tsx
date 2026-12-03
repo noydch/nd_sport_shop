@@ -7,9 +7,11 @@ import { Phone, Mail, KeyRound, ArrowRight, ShieldCheck, CheckCircle2, AlertCirc
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, profile, role, sendOtp, verifyOtp, signOut } = useAuth();
+  const { user, profile, role, sendOtp, verifyOtp, loginWithPassword, signOut } = useAuth();
 
-  const [authMethod, setAuthMethod] = useState<'phone' | 'email'>('phone');
+  const [authMethod, setAuthMethod] = useState<'phone' | 'email' | 'password'>('phone');
+  const [staffIdentifier, setStaffIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('020 5887 2883');
   const [email, setEmail] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -26,6 +28,23 @@ export default function LoginPage() {
       clean = '+856' + clean;
     }
     return clean;
+  };
+
+  const handlePasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const res = await loginWithPassword(staffIdentifier, password);
+    setLoading(false);
+    if (res.error) {
+      setErrorMsg(res.error);
+    } else {
+      setSuccessMsg('ເຂົ້າສູ່ລະບົບສຳເລັດແລ້ວ! (Login Successful)');
+      setTimeout(() => {
+        router.push('/admin');
+      }, 800);
+    }
   };
 
   const handleSendOtp = async (e?: React.FormEvent) => {
@@ -169,6 +188,20 @@ export default function LoginPage() {
                 <Mail className="w-3.5 h-3.5" />
                 <span>ອີເມວ (Email OTP)</span>
               </button>
+              <button
+                onClick={() => {
+                  setAuthMethod('password');
+                  setOtpSent(false);
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                }}
+                className={`py-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${
+                  authMethod === 'password' ? 'bg-white text-brand-blue shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>ລະຫັດຜ່ານ (ຮ້ານຄ້າ)</span>
+              </button>
             </div>
 
             {/* Error / Success message alerts */}
@@ -185,8 +218,45 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* STEP 1: Request OTP */}
-            {!otpSent ? (
+            {/* Password Login (For Shop Owners & Staff) */}
+            {authMethod === 'password' ? (
+              <form onSubmit={handlePasswordLogin} className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1.5">
+                    ເບີໂທ ຫຼື Username (ຮ້ານຄ້າ / ພະນັກງານ):
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="ເຊັ່ນ: 58872883 ຫຼື noy"
+                    value={staffIdentifier}
+                    onChange={(e) => setStaffIdentifier(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1.5">
+                    ລະຫັດຜ່ານ (Password):
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3 rounded-xl bg-brand-blue hover:bg-blue-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <span>{loading ? 'ກຳລັງກວດສອບ...' : 'ເຂົ້າສູ່ລະບົບ (Login)'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </form>
+            ) : !otpSent ? (
               <form onSubmit={handleSendOtp} className="space-y-4">
                 {authMethod === 'phone' ? (
                   <div>

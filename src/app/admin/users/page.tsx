@@ -2,22 +2,43 @@
 
 import React, { useState, useEffect } from 'react';
 import { Customer, UserRole } from '@/lib/types/auth';
+import { Store as StoreType, Employee } from '@/types';
 import { getCustomers, updateCustomerRole } from '@/lib/services/customers-service';
+import { getStores } from '@/lib/services/stores-service';
+import { getEmployees, createEmployee, deleteEmployee } from '@/lib/services/employees-service';
 import { useAuth } from '@/lib/auth-context';
-import { ShieldCheck, ShieldAlert, UserCheck, AlertTriangle, RefreshCw, Loader2 } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, UserCheck, AlertTriangle, RefreshCw, Loader2, PlusCircle, Trash2, Building2 } from 'lucide-react';
 
 export default function SuperAdminUsersPage() {
   const { role: myRole } = useAuth();
   const [users, setUsers] = useState<Customer[]>([]);
+  const [stores, setStores] = useState<StoreType[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
+  const [empShopId, setEmpShopId] = useState('');
+  const [empName, setEmpName] = useState('');
+  const [empPhone, setEmpPhone] = useState('');
+  const [empPassword, setEmpPassword] = useState('');
+  const [empRole, setEmpRole] = useState<'owner' | 'staff'>('owner');
+  const [creatingEmp, setCreatingEmp] = useState(false);
+
   const loadData = async () => {
     setLoading(true);
     try {
-      const data = await getCustomers();
+      const [data, storeList, empList] = await Promise.all([
+        getCustomers(),
+        getStores(),
+        getEmployees(),
+      ]);
       setUsers(data);
+      setStores(storeList);
+      setEmployees(empList);
+      if (storeList.length > 0 && !empShopId) {
+        setEmpShopId(storeList[0].id);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -41,6 +62,36 @@ export default function SuperAdminUsersPage() {
     } finally {
       setUpdatingUserId(null);
     }
+  };
+
+  const handleCreateEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!empShopId || !empName.trim() || !empPhone.trim()) return;
+    setCreatingEmp(true);
+    try {
+      const { employee } = await createEmployee({
+        shopId: empShopId,
+        fullName: empName.trim(),
+        phone: empPhone.trim(),
+        password: empPassword.trim(),
+        role: empRole,
+      });
+      if (employee) {
+        setEmployees((prev) => [employee, ...prev]);
+        setEmpName('');
+        setEmpPhone('');
+        setEmpPassword('');
+        setMsg(`ສ້າງບັນຊີ ${empRole === 'owner' ? 'ເຈົ້າຂອງຮ້ານ' : 'ພະນັກງານ'} "${employee.fullName}" ສຳເລັດ!`);
+        setTimeout(() => setMsg(null), 3500);
+      }
+    } finally {
+      setCreatingEmp(false);
+    }
+  };
+
+  const handleDeleteEmployee = async (id: string) => {
+    await deleteEmployee(id);
+    setEmployees((prev) => prev.filter((e) => e.id !== id));
   };
 
   if (myRole !== 'superadmin') {
@@ -88,6 +139,116 @@ export default function SuperAdminUsersPage() {
           <span>{msg}</span>
         </div>
       )}
+
+      {/* Create Shop Owner / Employee Account (Superadmin Only) */}
+      <form
+        onSubmit={handleCreateEmployee}
+        className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4"
+      >
+        <div className="flex items-center gap-2">
+          <Building2 className="w-5 h-5 text-brand-blue" />
+          <h2 className="font-black text-sm text-slate-900">
+            ສ້າງບັນຊີເຈົ້າຂອງຮ້ານ / ພະນັກງານແຍກຕາມຮ້ານ (Create Employee Account)
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <select
+            value={empShopId}
+            onChange={(e) => setEmpShopId(e.target.value)}
+            required
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:border-brand-blue focus:outline-none bg-slate-50"
+          >
+            <option value="">-- ເລືອກຮ້ານຄ້າ --</option>
+            {stores.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="text"
+            required
+            placeholder="ຊື່-ນາມສະກຸນ"
+            value={empName}
+            onChange={(e) => setEmpName(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:border-brand-blue focus:outline-none"
+          />
+
+          <input
+            type="text"
+            required
+            placeholder="ເບີໂທ / Username (ເຊັ່ນ: 58872883)"
+            value={empPhone}
+            onChange={(e) => setEmpPhone(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:border-brand-blue focus:outline-none"
+          />
+
+          <input
+            type="password"
+            required
+            placeholder="ລະຫັດຜ່ານ (Password)"
+            value={empPassword}
+            onChange={(e) => setEmpPassword(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:border-brand-blue focus:outline-none"
+          />
+
+          <select
+            value={empRole}
+            onChange={(e) => setEmpRole(e.target.value as 'owner' | 'staff')}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:border-brand-blue focus:outline-none bg-slate-50"
+          >
+            <option value="owner">ເຈົ້າຂອງຮ້ານ (Owner)</option>
+            <option value="staff">ພະນັກງານ (Staff)</option>
+          </select>
+        </div>
+
+        <button
+          type="submit"
+          disabled={creatingEmp}
+          className="inline-flex items-center gap-1.5 bg-brand-blue hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition disabled:opacity-50"
+        >
+          {creatingEmp ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlusCircle className="w-4 h-4" />}
+          <span>ສ້າງບັນຊີພະນັກງານ</span>
+        </button>
+
+        {employees.length > 0 && (
+          <div className="pt-3 border-t border-slate-100 space-y-2">
+            <span className="text-[11px] font-bold text-slate-500 block">
+              ລາຍຊື່ພະນັກງານທີ່ສ້າງໄວ້ ({employees.length}):
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {employees.map((emp) => {
+                const shopName = stores.find((s) => s.id === emp.shopId)?.name || emp.shopId;
+                return (
+                  <div
+                    key={emp.id}
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs text-slate-900 truncate">{emp.fullName}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {emp.phone} • <span className="font-bold text-brand-blue">{shopName}</span>
+                      </div>
+                      <span className="inline-block mt-1 px-2 py-0.5 rounded bg-blue-100 text-brand-blue text-[10px] font-bold uppercase">
+                        {emp.role}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteEmployee(emp.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </form>
 
       {/* Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">

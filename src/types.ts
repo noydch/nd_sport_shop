@@ -41,6 +41,8 @@ export interface Store {
   themeColor?: string;
   isActive: boolean;
   fbPageId?: string;
+  fbBotPlan?: '1m' | '3m' | '6m' | '1y' | 'lifetime';
+  fbBotExpiresAt?: string;
   fbPageName?: string;
   fbPagePicture?: string;
   fbPageAccessToken?: string;
@@ -171,4 +173,26 @@ export interface Promotion {
   createdAt?: string;
   updatedAt?: string;
 }
+
+export interface CollarType {
+  id: string;
+  shopId?: string;
+  name: string; // e.g. ຄໍມົນ, ຄໍວີ, ຄໍປົກ, ຄໍຈີນ
+  extraPrice?: number;
+  description?: string;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+export interface Employee {
+  id: string;
+  shopId?: string; // null for superadmin
+  fullName: string;
+  phone?: string;
+  email?: string;
+  role: 'superadmin' | 'owner' | 'staff';
+  isActive: boolean;
+  createdAt?: string;
+}
+
 

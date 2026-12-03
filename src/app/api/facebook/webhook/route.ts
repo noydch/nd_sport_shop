@@ -144,12 +144,16 @@ export async function POST(req: Request) {
           const { data: store } = await supabase
             .from('stores')
             .select(
-              'fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules, fb_comment_auto_reply_enabled, fb_comment_reply_text, fb_default_fallback_text'
+              'fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules, fb_comment_auto_reply_enabled, fb_comment_reply_text, fb_default_fallback_text, fb_bot_expires_at'
             )
             .eq('fb_page_id', pageId)
             .single();
 
           if (store) {
+            if (store.fb_bot_expires_at && new Date(store.fb_bot_expires_at) < new Date()) {
+              console.log('[FB Webhook] Subscription expired for page:', pageId);
+              continue;
+            }
             if (store.fb_page_access_token) accessToken = store.fb_page_access_token;
             if (typeof store.fb_auto_reply_enabled === 'boolean') {
               autoReplyEnabled = store.fb_auto_reply_enabled;

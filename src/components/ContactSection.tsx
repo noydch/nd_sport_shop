@@ -92,17 +92,6 @@ export const ContactSection: React.FC = () => {
 
             {/* Second Phone Number */}
             <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 w-full min-w-0">
-              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-brand-blue flex items-center justify-center shrink-0 border border-blue-200">
-                  <Phone className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 block">ເບີໂທຕິດຕໍ່ສຳຮອງ:</span>
-                  <p className="text-base font-bold text-slate-800">
-                    020 5567 0228
-                  </p>
-                </div>
-              </div>
             </div>
 
             {/* Social Media channels with official icons */}

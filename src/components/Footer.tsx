@@ -51,8 +51,6 @@ export const Footer: React.FC = () => {
             </p>
             <div className="pt-2 text-slate-300 flex items-center gap-4">
               <span>📞 020 5887 2883</span>
-              <span>•</span>
-              <span>020 5567 0228</span>
             </div>
           </div>
 

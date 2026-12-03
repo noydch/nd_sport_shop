@@ -20,6 +20,7 @@ interface AuthContextType {
     autoSendError?: string;
   }>;
   verifyOtp: (identifier: string, token: string, isPhone: boolean) => Promise<{ error: string | null }>;
+  loginWithPassword: (identifier: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   switchRoleDemo: (newRole: UserRole) => void;
 }
@@ -32,6 +33,7 @@ const AuthContext = createContext<AuthContextType>({
   isConfigured: false,
   sendOtp: async () => ({ error: null }),
   verifyOtp: async () => ({ error: null }),
+  loginWithPassword: async () => ({ error: null }),
   signOut: async () => {},
   switchRoleDemo: () => {},
 });
@@ -296,6 +298,73 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const loginWithPassword = async (identifier: string, password: string): Promise<{ error: string | null }> => {
+    const cleanId = identifier.trim();
+    if (!cleanId || !password) {
+      return { error: 'ກະລຸນາປ້ອນເບີໂທ/Username ແລະ ລະຫັດຜ່ານ' };
+    }
+
+    // Check employees in localStorage first
+    let matchedEmp: any = null;
+    if (typeof window !== 'undefined') {
+      const raw = localStorage.getItem('nd_employees_data');
+      if (raw) {
+        try {
+          const list = JSON.parse(raw);
+          matchedEmp = list.find(
+            (e: any) =>
+              (e.phone === cleanId || e.email === cleanId || e.fullName === cleanId) &&
+              (!e.password || e.password === password)
+          );
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    if (!matchedEmp && isConfigured) {
+      try {
+        const { data } = await supabase
+          .from('employees')
+          .select('*')
+          .or(`phone.eq.${cleanId},email.eq.${cleanId}`)
+          .eq('is_active', true)
+          .single();
+        if (data) matchedEmp = data;
+      } catch {
+        // ignore
+      }
+    }
+
+    if (!matchedEmp) {
+      return { error: 'ບໍ່ພົບບັນຊີພະນັກງານ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ' };
+    }
+
+    const mappedRole: UserRole =
+      matchedEmp.role === 'owner' ? 'admin' : matchedEmp.role === 'superadmin' ? 'superadmin' : 'admin';
+
+    const empProfile: UserProfile = {
+      id: matchedEmp.id,
+      fullName: matchedEmp.fullName || matchedEmp.full_name,
+      phone: matchedEmp.phone,
+      role: mappedRole,
+    };
+    const fakeUser = { id: matchedEmp.id, phone: matchedEmp.phone } as User;
+
+    setUser(fakeUser);
+    setProfile(empProfile);
+    setRole(mappedRole);
+
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('nd_auth_user', JSON.stringify({ user: fakeUser, profile: empProfile }));
+      if (matchedEmp.shopId || matchedEmp.shop_id) {
+        localStorage.setItem('nd_active_shop_id', matchedEmp.shopId || matchedEmp.shop_id);
+      }
+    }
+
+    return { error: null };
+  };
+
   const switchRoleDemo = (newRole: UserRole) => {
     setRole(newRole);
     if (profile) {
@@ -317,6 +386,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isConfigured,
         sendOtp,
         verifyOtp,
+        loginWithPassword,
         signOut,
         switchRoleDemo,
       }}

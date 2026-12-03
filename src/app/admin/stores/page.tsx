@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Store as StoreType } from '@/types';
 import { getStores, createStore, updateStore, deleteStore } from '@/lib/services/stores-service';
+import { createEmployee } from '@/lib/services/employees-service';
 import { useAuth } from '@/lib/auth-context';
 import {
   Store,
@@ -26,6 +27,7 @@ export default function AdminStoresPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStore, setEditingStore] = useState<StoreType | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -33,8 +35,13 @@ export default function AdminStoresPage() {
     whatsapp: '',
     facebookUrl: '',
     tiktokUrl: '',
+    logoUrl: '/images/nd-logo.png',
     themeColor: '#0B3B95',
     isActive: true,
+    ownerName: '',
+    ownerPhone: '',
+    ownerPassword: '',
+    fbBotPlan: '1m' as '1m' | '3m' | '6m' | '1y' | 'lifetime',
   });
 
   const loadData = async () => {
@@ -61,8 +68,13 @@ export default function AdminStoresPage() {
       whatsapp: '85620',
       facebookUrl: '',
       tiktokUrl: '',
+      logoUrl: '/images/nd-logo.png',
       themeColor: '#0B3B95',
       isActive: true,
+      ownerName: '',
+      ownerPhone: '',
+      ownerPassword: '',
+      fbBotPlan: '1m',
     });
     setIsModalOpen(true);
   };
@@ -75,8 +87,13 @@ export default function AdminStoresPage() {
       whatsapp: s.whatsapp || '',
       facebookUrl: s.facebookUrl || '',
       tiktokUrl: s.tiktokUrl || '',
+      logoUrl: s.logoUrl || '/images/nd-logo.png',
       themeColor: s.themeColor || '#0B3B95',
       isActive: s.isActive,
+      ownerName: '',
+      ownerPhone: '',
+      ownerPassword: '',
+      fbBotPlan: s.fbBotPlan || '1m',
     });
     setIsModalOpen(true);
   };
@@ -85,13 +102,36 @@ export default function AdminStoresPage() {
     e.preventDefault();
     setIsSubmitting(true);
     try {
+      const { ownerName, ownerPhone, ownerPassword, fbBotPlan, ...storePayload } = formData;
+      const calcExpiry = (plan: '1m' | '3m' | '6m' | '1y' | 'lifetime') => {
+        if (plan === 'lifetime') return undefined;
+        const d = new Date();
+        if (plan === '1m') d.setMonth(d.getMonth() + 1);
+        else if (plan === '3m') d.setMonth(d.getMonth() + 3);
+        else if (plan === '6m') d.setMonth(d.getMonth() + 6);
+        else if (plan === '1y') d.setFullYear(d.getFullYear() + 1);
+        return d.toISOString();
+      };
+      const fbBotExpiresAt = calcExpiry(fbBotPlan);
+
       if (editingStore) {
-        await updateStore(editingStore.id, formData);
+        await updateStore(editingStore.id, { ...storePayload, fbBotPlan, fbBotExpiresAt });
       } else {
-        await createStore({
-          ...formData,
-          logoUrl: '/images/nd-logo.png',
+        const created = await createStore({
+          ...storePayload,
+          fbBotPlan,
+          fbBotExpiresAt,
+          logoUrl: storePayload.logoUrl || '/images/nd-logo.png',
         });
+        if (created && ownerPhone.trim()) {
+          await createEmployee({
+            shopId: created.id,
+            fullName: ownerName.trim() || `${formData.name} (Owner)`,
+            phone: ownerPhone.trim(),
+            password: ownerPassword.trim(),
+            role: 'owner',
+          });
+        }
       }
       setIsModalOpen(false);
       await loadData();
@@ -309,7 +349,101 @@ export default function AdminStoresPage() {
                 />
               </div>
 
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">ໂລໂກ້ຮ້ານ (Logo URL ຫຼື ອັບໂຫຼດຮູບ)</label>
+                <div className="flex items-center gap-2">
+                  {formData.logoUrl && (
+                    <img
+                      src={formData.logoUrl}
+                      alt="Logo"
+                      className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0"
+                    />
+                  )}
+                  <input
+                    type="text"
+                    placeholder="/images/nd-logo.png ຫຼື https://..."
+                    value={formData.logoUrl}
+                    onChange={(e) => setFormData({ ...formData, logoUrl: e.target.value })}
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none"
+                  />
+                  <label className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer shrink-0 transition">
+                    {uploadingLogo ? 'ກຳລັງອັບໂຫຼດ...' : 'ອັບໂຫຼດ'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setUploadingLogo(true);
+                        try {
+                          const fd = new FormData();
+                          fd.append('file', file);
+                          const res = await fetch('/api/upload', { method: 'POST', body: fd });
+                          const data = await res.json();
+                          if (data.url) {
+                            setFormData((prev) => ({ ...prev, logoUrl: data.url }));
+                          }
+                        } finally {
+                          setUploadingLogo(false);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {!editingStore && (
+                <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2.5">
+                  <span className="font-black text-brand-blue block">
+                    ບັນຊີເຈົ້າຂອງຮ້ານ (Owner Account — ສຳລັບເຂົ້າລະບົບຮ້ານນີ້)
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="ຊື່ເຈົ້າຂອງຮ້ານ"
+                    value={formData.ownerName}
+                    onChange={(e) => setFormData({ ...formData, ownerName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white focus:border-brand-blue focus:outline-none"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      placeholder="ເບີໂທ / Username"
+                      value={formData.ownerPhone}
+                      onChange={(e) => setFormData({ ...formData, ownerPhone: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white focus:border-brand-blue focus:outline-none"
+                    />
+                    <input
+                      type="password"
+                      placeholder="ລະຫັດຜ່ານ (Password)"
+                      value={formData.ownerPassword}
+                      onChange={(e) => setFormData({ ...formData, ownerPassword: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white focus:border-brand-blue focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3 items-center">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">ແພັກເກັດ Facebook Bot</label>
+                  <select
+                    value={formData.fbBotPlan}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        fbBotPlan: e.target.value as '1m' | '3m' | '6m' | '1y' | 'lifetime',
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold focus:border-brand-blue focus:outline-none"
+                  >
+                    <option value="1m">1 ເດືອນ (1 Month)</option>
+                    <option value="3m">3 ເດືອນ (3 Months)</option>
+                    <option value="6m">6 ເດືອນ (6 Months)</option>
+                    <option value="1y">1 ປີ (1 Year)</option>
+                    <option value="lifetime">ຕະຫຼອດຊີບ (Lifetime)</option>
+                  </select>
+                </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">ສີຫຼັກຂອງຮ້ານ</label>
                   <input
@@ -319,16 +453,17 @@ export default function AdminStoresPage() {
                     className="w-full h-9 rounded-xl border border-slate-200 cursor-pointer p-0.5"
                   />
                 </div>
-                <label className="flex items-center gap-2 pt-4 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.isActive}
-                    onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                    className="w-4 h-4 text-brand-blue rounded"
-                  />
-                  <span className="font-bold text-slate-700">ເປີດໃຊ້ງານຮ້ານ</span>
-                </label>
               </div>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.isActive}
+                  onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                  className="w-4 h-4 text-brand-blue rounded"
+                />
+                <span className="font-bold text-slate-700">ເປີດໃຊ້ງານຮ້ານ</span>
+              </label>
 
               <div className="pt-4 flex justify-end gap-2 border-t border-slate-100">
                 <button
