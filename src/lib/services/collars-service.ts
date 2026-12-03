@@ -118,6 +118,8 @@ export async function getCollarOptions(shopId?: string): Promise<CollarOption[]>
     .map((c) => ({
       id: c.id,
       name: c.name,
+      nameLao: c.name,
+      nameThai: c.name,
       description: c.description || '',
       extraPrice: c.extraPrice || 0,
     }));
