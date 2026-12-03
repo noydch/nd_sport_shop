@@ -345,7 +345,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const empProfile: UserProfile = {
       id: matchedEmp.id,
-      fullName: matchedEmp.fullName || matchedEmp.full_name,
+      full_name: matchedEmp.fullName || matchedEmp.full_name,
       phone: matchedEmp.phone,
       role: mappedRole,
     };
