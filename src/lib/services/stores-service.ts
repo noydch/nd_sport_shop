@@ -119,7 +119,7 @@ export const updateStore = async (id: string, updates: Partial<Store>): Promise<
       const { data, error } = await supabase
         .from('stores')
         .update(payload)
-        .eq('id', id)
+        .eq(id === 'nd-sportwear' ? 'slug' : 'id', id)
         .select()
         .single();
 
