@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import packageJson from '../../package.json';
 import { ArrowUp } from 'lucide-react';
 
 const FacebookIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -31,7 +32,7 @@ export const Footer: React.FC = () => {
     <footer className="bg-slate-900 text-slate-400 text-xs border-t border-slate-800 w-full overflow-hidden">
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-slate-800">
-          
+
           {/* Brand Col */}
           <div className="md:col-span-2 space-y-3">
             <div className="flex items-center gap-3">
@@ -126,10 +127,10 @@ export const Footer: React.FC = () => {
           <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
             <p>© {new Date().getFullYear()} ND SPORTWEAR. All rights reserved. ອອກແບບແລະຜະລິດເສື້ອພິມລາຍ.</p>
             <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono text-[10px] border border-slate-700">
-              v1.0.1
+              v{packageJson.version}
             </span>
           </div>
-          
+
           <button
             onClick={scrollToTop}
             className="flex items-center gap-1.5 text-slate-400 hover:text-white transition bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg"
