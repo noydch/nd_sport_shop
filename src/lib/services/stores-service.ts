@@ -106,7 +106,7 @@ export const createStore = async (store: Omit<Store, 'id' | 'createdAt'>): Promi
 export const updateStore = async (id: string, updates: Partial<Store>): Promise<Store | null> => {
   if (isSupabaseConfigured()) {
     try {
-      const payload: any = { updated_at: new Date().toISOString() };
+      const payload: any = {};
       if (updates.name !== undefined) payload.name = updates.name;
       if (updates.slug !== undefined) payload.slug = updates.slug;
       if (updates.logoUrl !== undefined) payload.logo_url = updates.logoUrl;
