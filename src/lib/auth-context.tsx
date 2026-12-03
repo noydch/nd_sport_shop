@@ -348,6 +348,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       full_name: matchedEmp.fullName || matchedEmp.full_name,
       phone: matchedEmp.phone,
       role: mappedRole,
+      created_at: matchedEmp.createdAt || matchedEmp.created_at || new Date().toISOString(),
     };
     const fakeUser = { id: matchedEmp.id, phone: matchedEmp.phone } as User;
 
