@@ -77,6 +77,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { href: '/admin/looks', label: 'ໂມເດວLookbook (Models)', icon: Sparkles },
     { href: '/admin/fabrics', label: 'ຈັດການປະເພດຜ້າ (Fabrics)', icon: Layers },
     { href: '/admin/collars', label: 'ຈັດການປະເພດຄໍເສື້ອ (Collars)', icon: Shirt },
+    { href: '/admin/banners', label: 'ຮູບ Slide Show (Banners)', icon: Sparkles },
     ...(isAdminOrSuper
       ? [
           { href: '/admin/customers', label: 'ຂໍ້ມູນລູກຄ້າ (Customers)', icon: Users },

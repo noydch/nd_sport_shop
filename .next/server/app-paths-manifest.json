@@ -1,3 +1,7 @@
 {
-  "/admin/stores/page": "app/admin/stores/page.js"
+  "/products/page": "app/products/page.js",
+  "/fabrics/page": "app/fabrics/page.js",
+  "/admin/banners/page": "app/admin/banners/page.js",
+  "/admin/products/page": "app/admin/products/page.js",
+  "/admin/page": "app/admin/page.js"
 }

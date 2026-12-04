@@ -640,6 +640,12 @@ video {
 .top-full {
   top: 100%;
 }
+.right-0\.5 {
+  right: 0.125rem;
+}
+.top-0\.5 {
+  top: 0.125rem;
+}
 .z-0 {
   z-index: 0;
 }
@@ -874,6 +880,9 @@ video {
 .h-full {
   height: 100%;
 }
+.h-40 {
+  height: 10rem;
+}
 .max-h-\[850px\] {
   max-height: 850px;
 }
@@ -885,6 +894,9 @@ video {
 }
 .max-h-full {
   max-height: 100%;
+}
+.max-h-48 {
+  max-height: 12rem;
 }
 .min-h-\[110px\] {
   min-height: 110px;
@@ -991,6 +1003,9 @@ video {
 }
 .w-full {
   width: 100%;
+}
+.w-\[88px\] {
+  width: 88px;
 }
 .min-w-0 {
   min-width: 0px;
@@ -2052,6 +2067,9 @@ video {
 .pt-8 {
   padding-top: 2rem;
 }
+.pb-1 {
+  padding-bottom: 0.25rem;
+}
 .text-left {
   text-align: left;
 }
@@ -2744,6 +2762,10 @@ html {
   --tw-bg-opacity: 1;
   background-color: rgb(255 241 242 / var(--tw-bg-opacity, 1));
 }
+.hover\:bg-rose-500:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(244 63 94 / var(--tw-bg-opacity, 1));
+}
 .hover\:bg-rose-700:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(190 18 60 / var(--tw-bg-opacity, 1));
@@ -2792,10 +2814,6 @@ html {
 }
 .hover\:bg-white\/80:hover {
   background-color: rgb(255 255 255 / 0.8);
-}
-.hover\:bg-rose-500:hover {
-  --tw-bg-opacity: 1;
-  background-color: rgb(244 63 94 / var(--tw-bg-opacity, 1));
 }
 .hover\:text-amber-600:hover {
   --tw-text-opacity: 1;
@@ -3129,6 +3147,10 @@ html {
     width: 2rem;
   }
 
+  .sm\:w-\[100px\] {
+    width: 100px;
+  }
+
   .sm\:max-w-\[130px\] {
     max-width: 130px;
   }
@@ -3456,6 +3478,10 @@ html {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
+  .md\:grid-cols-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
   .md\:flex-row {
     flex-direction: row;
   }
@@ -3641,6 +3667,14 @@ html {
 
   .xl\:grid-cols-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .xl\:grid-cols-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .xl\:grid-cols-8 {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 

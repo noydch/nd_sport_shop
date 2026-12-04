@@ -42,6 +42,7 @@ export const getProducts = async (): Promise<Product[]> => {
           descriptionThai: item.description_thai || '',
           features: Array.isArray(item.features) ? item.features : [],
           imageMockup: item.image_mockup,
+          extraImages: Array.isArray(item.extra_images) ? item.extra_images : [],
           imageFront: item.image_front,
           imageBack: item.image_back,
           collarType: item.collar_type,

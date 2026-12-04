@@ -182,6 +182,7 @@ export async function POST(req: Request) {
         if (!senderId || (!messageText && !hasAttachments) || event.message?.is_echo) continue;
 
         const lower = messageText.toLowerCase();
+        console.log('[FB Webhook] Matching:', { messageText, rulesCount: rules.length });
         const matchedRule = messageText
           ? rules.find((r) => r.keywords.some((kw: string) => lower.includes(kw.toLowerCase())))
           : undefined;

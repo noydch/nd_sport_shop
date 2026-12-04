@@ -71,9 +71,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenModal }
             {getProductCategory()}
           </span>
         </div>
-        <span className="text-[11px] sm:text-xs text-slate-500 font-bold shrink-0 whitespace-nowrap ml-auto pl-1">
-          {formatCollar(product.collarType)}
-        </span>
       </div>
 
       {/* Image Preview Container */}
@@ -152,63 +149,35 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenModal }
       {/* Card Content */}
       <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between">
         <div>
-          <Link href={`/products/${product.id}`} className="block">
-            <h3 className="font-mono font-black text-slate-900 text-base sm:text-lg leading-tight group-hover:text-brand-blue transition">
+          <Link href={`/products/${product.id}`} className="flex items-center justify-between gap-1">
+            <h3 className="font-mono font-black text-slate-900 text-xs sm:text-sm leading-tight group-hover:text-brand-blue transition truncate">
               {product.code}
             </h3>
-            <p className="text-xs font-bold text-slate-700 mt-1 flex items-center gap-1.5">
-              <span className="text-slate-400 font-normal">ປະເພດຄໍ:</span>
-              <span className="text-brand-blue">{formatCollar(product.collarType)}</span>
-            </p>
-          </Link>
-
-          {/* Size available badges */}
-          <div className="mt-2.5 flex items-center gap-1 flex-wrap">
-            <span className="text-[10px] font-bold text-slate-400 mr-0.5">
-              {TRANSLATIONS.hero.sizeRange[language].split(':')[0]}:
+            <span className="text-[10px] font-bold text-brand-blue shrink-0 truncate">
+              {formatCollar(product.collarType)}
             </span>
-            {['S', 'M', 'L', 'XL', '2XL', '5XL++'].map((sz) => (
-              <span key={sz} className="text-[9px] sm:text-[10px] font-medium bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200">
-                {sz}
-              </span>
-            ))}
-          </div>
-
-          {/* Key Fabric bullet */}
-          <p className="mt-2 text-[11px] sm:text-xs text-slate-600 flex items-center gap-1.5 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span className="truncate">{t.fabricHighlight[language]}</span>
-          </p>
+          </Link>
         </div>
 
-        {/* Badges & Actions */}
-        <div className="mt-4 pt-3 border-t border-slate-100">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[10px] sm:text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-              {t.freeNameNumber[language]}
-            </span>
-            <span className="text-[10px] sm:text-[11px] font-bold text-brand-blue bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
-              ອອກແບບໄດ້ຕາມໃຈ
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+        {/* Compact Icon-Only Actions */}
+        <div className="mt-2 pt-2 border-t border-slate-100">
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               onClick={() => onOpenModal(product)}
-              className="flex items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1.5 sm:px-3 rounded-xl border border-slate-200 text-slate-700 hover:border-brand-blue hover:text-brand-blue text-[11px] sm:text-xs font-bold transition whitespace-nowrap"
+              title={t.sizeTableBtn[language]}
+              className="flex items-center justify-center py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:border-brand-blue hover:text-brand-blue transition"
             >
-              <Eye className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t.sizeTableBtn[language]}</span>
+              <Eye className="w-4 h-4 shrink-0" />
             </button>
 
             <a
               href={`https://wa.me/8562058872883?text=${encodeURIComponent(`ສະບາຍດີ ND SPORTWEAR ຂ້ອຍຕ້ອງການສັ່ງຜະລິດເສື້ອລາຍ: ${product.nameLao} (ລະຫັດ: ${product.code})`)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1 sm:gap-1.5 bg-brand-blue hover:bg-brand-lightBlue text-white py-2 sm:py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition shadow-sm whitespace-nowrap"
+              title={t.orderBtn[language]}
+              className="flex items-center justify-center bg-brand-blue hover:bg-brand-lightBlue text-white py-1.5 rounded-lg transition shadow-sm"
             >
-              <MessageCircle className="w-3.5 h-3.5 fill-current shrink-0" />
-              <span className="truncate">{t.orderBtn[language]}</span>
+              <MessageCircle className="w-4 h-4 fill-current shrink-0" />
             </a>
           </div>
         </div>

@@ -74,6 +74,7 @@ export interface Product {
   imageFront: string;
   imageBack: string;
   imageModel?: string;
+  extraImages?: string[];
   collarType: 'ຄໍທຳມະດາ' | 'ຄໍປົກ' | string;
   sizes: string[];
   inStock: boolean;

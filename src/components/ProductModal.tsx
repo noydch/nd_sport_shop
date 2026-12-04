@@ -26,7 +26,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ product, onClose }) 
   if (!product) return null;
 
   const [selectedSize, setSelectedSize] = useState<string>('L');
-  const [activeImageTab, setActiveImageTab] = useState<'mockup' | 'model'>('mockup');
+  const [activeImageTab, setActiveImageTab] = useState<'mockup' | 'model' | string>('mockup');
 
   const selectedSizeInfo = SIZE_CHART.find((s) => s.size === selectedSize);
 
@@ -35,7 +35,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({ product, onClose }) 
 
   const getActiveImage = () => {
     if (activeImageTab === 'model' && hasModel) return modelImage;
-    return product.imageMockup;
+    if (activeImageTab === 'mockup') return product.imageMockup;
+    return activeImageTab;
   };
 
   const cleanCollar = (c: string) => {
@@ -111,7 +112,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ product, onClose }) 
             </div>
 
             {/* Side-by-side square thumbnails below main image */}
-            <div className="flex items-center gap-3 mt-3.5">
+            <div className="flex items-center gap-2.5 mt-3.5 overflow-x-auto pb-1">
               {/* Thumbnail 1: Shirt Mockup */}
               <button
                 type="button"
@@ -157,6 +158,27 @@ export const ProductModal: React.FC<ProductModalProps> = ({ product, onClose }) 
                   </span>
                 </button>
               )}
+
+              {/* Extra Uploaded Images */}
+              {Array.isArray(product.extraImages) &&
+                product.extraImages.map((imgUrl, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveImageTab(imgUrl)}
+                    className={`shrink-0 relative aspect-square w-[88px] sm:w-[100px] rounded-xl overflow-hidden border-2 transition-all p-1.5 flex flex-col items-center justify-center bg-white ${
+                      activeImageTab === imgUrl
+                        ? 'border-brand-blue ring-2 ring-brand-blue/30 shadow-md'
+                        : 'border-slate-200 hover:border-slate-300 opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`Extra ${idx + 1}`}
+                      className="max-w-full max-h-full object-contain"
+                    />
+                  </button>
+                ))}
             </div>
           </div>
 

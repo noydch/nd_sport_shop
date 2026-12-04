@@ -287,26 +287,6 @@ export const Navbar: React.FC = () => {
                         </Link>
                       )}
 
-                      {/* Quick Role Switcher for local testing & development */}
-                      <div className="px-4 py-2 border-t border-slate-100 bg-slate-50/50">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                          Test Role Switcher:
-                        </p>
-                        <div className="flex gap-1">
-                          {(['customer', 'admin', 'superadmin'] as const).map((r) => (
-                            <button
-                              key={r}
-                              onClick={() => switchRoleDemo(r)}
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold transition ${
-                                role === r ? 'bg-brand-blue text-white' : 'bg-white text-slate-600 border border-slate-200'
-                              }`}
-                            >
-                              {r}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
                       <button
                         onClick={() => {
                           signOut();

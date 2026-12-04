@@ -18,20 +18,22 @@ export default function AdminProductsPage() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [extraMockups, setExtraMockups] = useState<string[]>([]);
+  const [extraModels, setExtraModels] = useState<string[]>([]);
 
   const [formData, setFormData] = useState({
     code: '',
     nameLao: '',
     nameThai: '',
     category: 'sports' as 'sports' | 'team',
-    price: 150000,
-    priceLabel: '150,000 ກີບ',
+    price: 0,
+    priceLabel: '',
     descriptionLao: '',
     descriptionThai: '',
-    collarType: 'ຄໍທຳມະດາ',
-    imageMockup: '/images/product-kingkong.jpg',
-    imageFront: '/images/shirt-kingkong.jpg',
-    imageBack: '/images/back-kingkong.jpg',
+    collarType: '',
+    imageMockup: '',
+    imageFront: '',
+    imageBack: '',
     imageModel: '',
   });
   const [collarOptions, setCollarOptions] = useState<CollarOption[]>(COLLAR_OPTIONS);
@@ -57,11 +59,11 @@ export default function AdminProductsPage() {
     setEditingProduct(null);
     setSubmitError(null);
     let nextNum = products.length + 1;
-    while (products.some((p) => p.code === `N2026-11-N0${nextNum}`)) {
+    while (products.some((p) => p.code === '')) {
       nextNum++;
     }
     setFormData({
-      code: `N2026-11-N0${nextNum}`,
+      code: '',
       nameLao: '',
       nameThai: '',
       category: 'sports',
@@ -70,7 +72,7 @@ export default function AdminProductsPage() {
       descriptionLao: '',
       descriptionThai: '',
       collarType: 'ຄໍທຳມະດາ',
-      imageMockup: '/images/product-vectory.jpg',
+      imageMockup: '',
       imageFront: '/images/shirt-vectory.jpg',
       imageBack: '/images/back-vectory.jpg',
       imageModel: '',
@@ -105,7 +107,7 @@ export default function AdminProductsPage() {
     setSubmitError(null);
     setIsSubmitting(true);
 
-    const mockupUrl = formData.imageMockup || '/images/product-vectory.jpg';
+    const mockupUrl = formData.imageMockup || '';
     const modelUrl = formData.imageModel || '';
     const frontUrl = mockupUrl;
     const backUrl = modelUrl || mockupUrl;
@@ -121,6 +123,7 @@ export default function AdminProductsPage() {
           categoryLabelThai: formData.category === 'sports' ? 'เสื้อกีฬา' : 'เสื้อทีมงาน',
           price: 0,
           priceLabel: '',
+          extraImages: [...extraMockups, ...extraModels],
           collarType: formData.collarType,
           imageMockup: mockupUrl,
           imageFront: frontUrl,
@@ -137,6 +140,7 @@ export default function AdminProductsPage() {
           categoryLabelThai: formData.category === 'sports' ? 'เสื้อกีฬา' : 'เสื้อทีมงาน',
           price: 0,
           priceLabel: '',
+          extraImages: [...extraMockups, ...extraModels],
           descriptionLao: formData.descriptionLao || '',
           descriptionThai: formData.descriptionThai || '',
           features: ['ເນື້ອຜ້າ Micro Polyester 100%', 'ພິມ Sublimation ສີສົດ ບໍ່ລອກ'],
@@ -400,6 +404,44 @@ export default function AdminProductsPage() {
                     }}
                     required
                   />
+                  <div className="mt-2 space-y-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer transition">
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      <span>+ ເພີ່ມຮູບມັອກອັບເພີ່ມເຕີມ (ເລືອກໄດ້ຫຼາຍຮູບ)</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files || []);
+                          for (const file of files) {
+                            const fd = new FormData();
+                            fd.append('file', file);
+                            const res = await fetch('/api/upload', { method: 'POST', body: fd });
+                            const data = await res.json();
+                            if (data.url) setExtraMockups((prev) => [...prev, data.url]);
+                          }
+                        }}
+                      />
+                    </label>
+                    {extraMockups.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {extraMockups.map((url, idx) => (
+                          <div key={idx} className="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200">
+                            <img src={url} alt="" className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => setExtraMockups((prev) => prev.filter((_, i) => i !== idx))}
+                              className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div>
@@ -421,6 +463,44 @@ export default function AdminProductsPage() {
                       });
                     }}
                   />
+                  <div className="mt-2 space-y-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer transition">
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      <span>+ ເພີ່ມຮູບນາຍແບບເພີ່ມເຕີມ (ເລືອກໄດ້ຫຼາຍຮູບ)</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files || []);
+                          for (const file of files) {
+                            const fd = new FormData();
+                            fd.append('file', file);
+                            const res = await fetch('/api/upload', { method: 'POST', body: fd });
+                            const data = await res.json();
+                            if (data.url) setExtraModels((prev) => [...prev, data.url]);
+                          }
+                        }}
+                      />
+                    </label>
+                    {extraModels.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {extraModels.map((url, idx) => (
+                          <div key={idx} className="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200">
+                            <img src={url} alt="" className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => setExtraModels((prev) => prev.filter((_, i) => i !== idx))}
+                              className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
