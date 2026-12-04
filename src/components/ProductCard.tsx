@@ -58,19 +58,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenModal }
   return (
     <div className="group bg-white rounded-2xl border border-slate-200/90 hover:border-brand-blue/50 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full">
 
-      {/* Header Bar: Code, Category Tag & Collar (Responsive & Safe from text wrap) */}
-      <div className="px-3 sm:px-4 py-2.5 flex items-center justify-between gap-1.5 border-b border-slate-100 min-w-0">
-        <div className="flex items-center gap-1.5 min-w-0 shrink-0">
-          <span className="font-mono text-[11px] sm:text-xs font-black bg-slate-900 text-white px-2 py-0.5 rounded-md tracking-tight shrink-0 whitespace-nowrap">
-            {product.code}
-          </span>
-          <span className={`text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap ${product.category === 'sports'
-              ? 'bg-blue-100 text-brand-blue'
-              : 'bg-emerald-100 text-emerald-800'
-            }`}>
-            {getProductCategory()}
-          </span>
-        </div>
+      {/* Header Bar: Code (Left) & Category Tag (Right) */}
+      <div className="px-2.5 sm:px-3 py-2 flex items-center justify-between gap-1.5 border-b border-slate-100 min-w-0">
+        <span className="font-mono text-[10px] sm:text-[11px] font-black bg-slate-900 text-white px-1.5 py-0.5 rounded-md tracking-tight shrink-0 whitespace-nowrap">
+          {product.code}
+        </span>
+        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full truncate ${product.category === 'sports'
+            ? 'bg-blue-100 text-brand-blue'
+            : 'bg-emerald-100 text-emerald-800'
+          }`}>
+          {getProductCategory()}
+        </span>
       </div>
 
       {/* Image Preview Container */}
