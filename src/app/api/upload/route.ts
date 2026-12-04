@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -11,7 +12,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
     }
 
-    // Validate mime type
     if (!file.type.startsWith('image/')) {
       return NextResponse.json({ error: 'File must be an image' }, { status: 400 });
     }
@@ -19,23 +19,43 @@ export async function POST(req: NextRequest) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
-    // Create safe unique filename
     const ext = path.extname(file.name) || '.jpg';
     const baseName = path.basename(file.name, ext).replace(/[^a-zA-Z0-9_-]/g, '');
     const uniqueName = `product_${Date.now()}_${baseName}${ext}`;
 
-    // Target upload folder in public/images/uploads
+    // Upload to Supabase Storage ('products' bucket) if configured
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey =
+      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (supabaseUrl && supabaseKey) {
+      const supabase = createClient(supabaseUrl, supabaseKey);
+      const { error: uploadError } = await supabase.storage
+        .from('products')
+        .upload(uniqueName, buffer, {
+          contentType: file.type,
+          upsert: true,
+        });
+
+      if (!uploadError) {
+        const { data: urlData } = supabase.storage.from('products').getPublicUrl(uniqueName);
+        return NextResponse.json({
+          success: true,
+          url: urlData.publicUrl,
+          fileName: uniqueName,
+        });
+      }
+      console.warn('Supabase Storage upload failed, falling back to local fs:', uploadError);
+    }
+
+    // Local filesystem fallback (for local dev)
     const uploadDir = path.join(process.cwd(), 'public', 'images', 'uploads');
     await fs.mkdir(uploadDir, { recursive: true });
-
-    const filePath = path.join(uploadDir, uniqueName);
-    await fs.writeFile(filePath, buffer);
-
-    const publicUrl = `/images/uploads/${uniqueName}`;
+    await fs.writeFile(path.join(uploadDir, uniqueName), buffer);
 
     return NextResponse.json({
       success: true,
-      url: publicUrl,
+      url: `/images/uploads/${uniqueName}`,
       fileName: uniqueName,
     });
   } catch (error: any) {

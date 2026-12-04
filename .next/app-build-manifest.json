@@ -90,6 +90,16 @@
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/fabrics/page.js"
+    ],
+    "/api/facebook/auth/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/facebook/auth/route.js"
+    ],
+    "/admin/promotions/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/admin/promotions/page.js"
     ]
   }
 }

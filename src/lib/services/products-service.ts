@@ -121,6 +121,7 @@ export const createProduct = async (product: Omit<Product, 'id'> & { id?: string
           description_thai: fullProduct.descriptionThai,
           features: fullProduct.features,
           image_mockup: fullProduct.imageMockup,
+          extra_images: fullProduct.extraImages || [],
           image_front: fullProduct.imageFront,
           image_back: fullProduct.imageBack,
           collar_type: fullProduct.collarType,
@@ -187,6 +188,7 @@ export const updateProduct = async (id: string, updates: Partial<Product>): Prom
       if (updates.descriptionLao) dbPayload.description_lao = updates.descriptionLao;
       if (updates.descriptionThai) dbPayload.description_thai = updates.descriptionThai;
       if (updates.imageMockup) dbPayload.image_mockup = updates.imageMockup;
+      if (updates.extraImages !== undefined) dbPayload.extra_images = updates.extraImages;
       if (updates.imageFront) dbPayload.image_front = updates.imageFront;
       if (updates.imageBack) dbPayload.image_back = updates.imageBack;
       if (updates.collarType) dbPayload.collar_type = updates.collarType;
