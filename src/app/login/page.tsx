@@ -12,7 +12,7 @@ export default function LoginPage() {
   const [authMethod, setAuthMethod] = useState<'phone' | 'email' | 'password'>('phone');
   const [staffIdentifier, setStaffIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [phone, setPhone] = useState('020 ...');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpToken, setOtpToken] = useState('');
@@ -266,7 +266,7 @@ export default function LoginPage() {
                       <input
                         type="tel"
                         required
-                        placeholder="020 ..."
+                        placeholder="020 56780000"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-brand-blue bg-slate-50 focus:bg-white transition"
