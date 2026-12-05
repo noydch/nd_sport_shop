@@ -251,7 +251,7 @@ eval("Promise.resolve(/*! import() eager */).then(__webpack_require__.bind(__web
 /***/ ((module) => {
 
 "use strict";
-module.exports = /*#__PURE__*/JSON.parse('{"name":"nd-sport-shop","version":"1.0.4","private":true,"scripts":{"dev":"next dev","build":"next build","start":"next start","lint":"next lint"},"dependencies":{"@supabase/supabase-js":"^2.49.1","@supabase/ssr":"^0.5.2","clsx":"^2.1.1","framer-motion":"^12.4.7","lucide-react":"^1.16.0","next":"^15.1.7","react":"^19.0.0","react-dom":"^19.0.0","tailwind-merge":"^3.0.2"},"devDependencies":{"@types/node":"^22.13.5","@types/react":"^19.0.10","@types/react-dom":"^19.0.4","autoprefixer":"^10.4.20","postcss":"^8.5.3","tailwindcss":"^3.4.17","typescript":"^5.7.3"}}');
+module.exports = /*#__PURE__*/JSON.parse('{"name":"nd-sport-shop","version":"1.0.5","private":true,"scripts":{"dev":"next dev","build":"next build","start":"next start","lint":"next lint"},"dependencies":{"@supabase/supabase-js":"^2.49.1","@supabase/ssr":"^0.5.2","clsx":"^2.1.1","framer-motion":"^12.4.7","lucide-react":"^1.16.0","next":"^15.1.7","react":"^19.0.0","react-dom":"^19.0.0","tailwind-merge":"^3.0.2"},"devDependencies":{"@types/node":"^22.13.5","@types/react":"^19.0.10","@types/react-dom":"^19.0.4","autoprefixer":"^10.4.20","postcss":"^8.5.3","tailwindcss":"^3.4.17","typescript":"^5.7.3"}}');
 
 /***/ }),
 
@@ -592,7 +592,7 @@ module.exports = require("util");
 var __webpack_require__ = require("../../webpack-runtime.js");
 __webpack_require__.C(exports);
 var __webpack_exec__ = (moduleId) => (__webpack_require__(__webpack_require__.s = moduleId))
-var __webpack_exports__ = __webpack_require__.X(0, ["vendor-chunks/next","vendor-chunks/@swc","vendor-chunks/@supabase","vendor-chunks/iceberg-js","vendor-chunks/motion-dom","vendor-chunks/framer-motion","vendor-chunks/lucide-react","vendor-chunks/motion-utils"], () => (__webpack_exec__("(rsc)/./node_modules/next/dist/build/webpack/loaders/next-app-loader/index.js?name=app%2Fadmin%2Fpage&page=%2Fadmin%2Fpage&appPaths=%2Fadmin%2Fpage&pagePath=private-next-app-dir%2Fadmin%2Fpage.tsx&appDir=D%3A%5Ccoding%5CND-Sport-Shop%5Csrc%5Capp&pageExtensions=tsx&pageExtensions=ts&pageExtensions=jsx&pageExtensions=js&rootDir=D%3A%5Ccoding%5CND-Sport-Shop&isDev=true&tsconfigPath=tsconfig.json&basePath=&assetPrefix=&nextConfigOutput=&preferredRegion=&middlewareConfig=e30%3D&isGlobalNotFoundEnabled=!")));
+var __webpack_exports__ = __webpack_require__.X(0, ["vendor-chunks/next","vendor-chunks/@swc","vendor-chunks/@supabase","vendor-chunks/motion-dom","vendor-chunks/framer-motion","vendor-chunks/lucide-react","vendor-chunks/iceberg-js","vendor-chunks/motion-utils"], () => (__webpack_exec__("(rsc)/./node_modules/next/dist/build/webpack/loaders/next-app-loader/index.js?name=app%2Fadmin%2Fpage&page=%2Fadmin%2Fpage&appPaths=%2Fadmin%2Fpage&pagePath=private-next-app-dir%2Fadmin%2Fpage.tsx&appDir=D%3A%5Ccoding%5CND-Sport-Shop%5Csrc%5Capp&pageExtensions=tsx&pageExtensions=ts&pageExtensions=jsx&pageExtensions=js&rootDir=D%3A%5Ccoding%5CND-Sport-Shop&isDev=true&tsconfigPath=tsconfig.json&basePath=&assetPrefix=&nextConfigOutput=&preferredRegion=&middlewareConfig=e30%3D&isGlobalNotFoundEnabled=!")));
 module.exports = __webpack_exports__;
 
 })();
