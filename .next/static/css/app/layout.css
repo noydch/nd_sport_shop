@@ -601,6 +601,9 @@ video {
 .right-0 {
   right: 0px;
 }
+.right-0\.5 {
+  right: 0.125rem;
+}
 .right-1\.5 {
   right: 0.375rem;
 }
@@ -622,6 +625,9 @@ video {
 .top-0 {
   top: 0px;
 }
+.top-0\.5 {
+  top: 0.125rem;
+}
 .top-1\.5 {
   top: 0.375rem;
 }
@@ -639,12 +645,6 @@ video {
 }
 .top-full {
   top: 100%;
-}
-.right-0\.5 {
-  right: 0.125rem;
-}
-.top-0\.5 {
-  top: 0.125rem;
 }
 .z-0 {
   z-index: 0;
@@ -694,9 +694,6 @@ video {
 .mb-2 {
   margin-bottom: 0.5rem;
 }
-.mb-2\.5 {
-  margin-bottom: 0.625rem;
-}
 .mb-3 {
   margin-bottom: 0.75rem;
 }
@@ -717,9 +714,6 @@ video {
 }
 .ml-1 {
   margin-left: 0.25rem;
-}
-.ml-auto {
-  margin-left: auto;
 }
 .mr-0\.5 {
   margin-right: 0.125rem;
@@ -850,6 +844,9 @@ video {
 .h-4 {
   height: 1rem;
 }
+.h-40 {
+  height: 10rem;
+}
 .h-5 {
   height: 1.25rem;
 }
@@ -880,8 +877,8 @@ video {
 .h-full {
   height: 100%;
 }
-.h-40 {
-  height: 10rem;
+.max-h-48 {
+  max-height: 12rem;
 }
 .max-h-\[850px\] {
   max-height: 850px;
@@ -894,9 +891,6 @@ video {
 }
 .max-h-full {
   max-height: 100%;
-}
-.max-h-48 {
-  max-height: 12rem;
 }
 .min-h-\[110px\] {
   min-height: 110px;
@@ -994,6 +988,9 @@ video {
 .w-\[1px\] {
   width: 1px;
 }
+.w-\[88px\] {
+  width: 88px;
+}
 .w-auto {
   width: auto;
 }
@@ -1003,9 +1000,6 @@ video {
 }
 .w-full {
   width: 100%;
-}
-.w-\[88px\] {
-  width: 88px;
 }
 .min-w-0 {
   min-width: 0px;
@@ -1170,6 +1164,9 @@ video {
 }
 .items-center {
   align-items: center;
+}
+.items-stretch {
+  align-items: stretch;
 }
 .justify-end {
   justify-content: flex-end;
@@ -2016,6 +2013,9 @@ video {
   padding-top: 2rem;
   padding-bottom: 2rem;
 }
+.pb-1 {
+  padding-bottom: 0.25rem;
+}
 .pb-10 {
   padding-bottom: 2.5rem;
 }
@@ -2033,9 +2033,6 @@ video {
 }
 .pb-6 {
   padding-bottom: 1.5rem;
-}
-.pl-1 {
-  padding-left: 0.25rem;
 }
 .pl-10 {
   padding-left: 2.5rem;
@@ -2067,8 +2064,11 @@ video {
 .pt-8 {
   padding-top: 2rem;
 }
-.pb-1 {
-  padding-bottom: 0.25rem;
+.pl-9 {
+  padding-left: 2.25rem;
+}
+.pr-3 {
+  padding-right: 0.75rem;
 }
 .text-left {
   text-align: left;
@@ -3151,6 +3151,10 @@ html {
     width: 100px;
   }
 
+  .sm\:w-56 {
+    width: 14rem;
+  }
+
   .sm\:max-w-\[130px\] {
     max-width: 130px;
   }
@@ -3345,11 +3349,6 @@ html {
     padding-bottom: 0.5rem;
   }
 
-  .sm\:py-2\.5 {
-    padding-top: 0.625rem;
-    padding-bottom: 0.625rem;
-  }
-
   .sm\:py-20 {
     padding-top: 5rem;
     padding-bottom: 5rem;
@@ -3476,10 +3475,6 @@ html {
 
   .md\:grid-cols-5 {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  .md\:grid-cols-6 {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .md\:flex-row {
@@ -3671,10 +3666,6 @@ html {
 
   .xl\:grid-cols-6 {
     grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .xl\:grid-cols-8 {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 

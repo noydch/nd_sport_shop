@@ -11,7 +11,7 @@ import { getFabrics } from '@/lib/services/fabrics-service';
 import { FabricItem } from '@/data/fabrics';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { TRANSLATIONS } from '@/i18n/translations';
-import { ArrowRight, Layers, Sparkles, MessageCircle, Eye, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Layers, Sparkles, MessageCircle, Eye, ShieldCheck, Search } from 'lucide-react';
 
 const WhatsAppIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -23,6 +23,7 @@ export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [fabrics, setFabrics] = useState<FabricItem[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [searchCode, setSearchCode] = useState('');
   const { language } = useLanguage();
   const t = TRANSLATIONS;
 
@@ -54,18 +55,36 @@ export default function HomePage() {
             </h2>
           </div>
 
-          <Link
-            href="/products"
-            className="inline-flex items-center gap-2 text-sm font-bold text-brand-blue hover:text-brand-darkBlue transition group"
-          >
-            <span>{t.hero.viewAllProducts[language]}</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="ຄົ້ນຫາດ້ວຍລະຫັດ (ເຊັ່ນ: N26)..."
+                value={searchCode}
+                onChange={(e) => setSearchCode(e.target.value)}
+                className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:border-brand-blue focus:outline-none w-full sm:w-56 bg-white"
+              />
+            </div>
+            <Link
+              href="/products"
+              className="inline-flex items-center gap-2 text-sm font-bold text-brand-blue hover:text-brand-darkBlue transition group whitespace-nowrap"
+            >
+              <span>{t.hero.viewAllProducts[language]}</span>
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </Link>
+          </div>
         </div>
 
         {/* Product Cards Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3">
-          {products.slice(0, 4).map((product) => (
+          {(searchCode.trim()
+            ? products.filter((p) =>
+                p.code.toLowerCase().includes(searchCode.trim().toLowerCase()) ||
+                p.nameLao?.toLowerCase().includes(searchCode.trim().toLowerCase())
+              )
+            : products.slice(0, 12)
+          ).map((product) => (
             <ProductCard
               key={product.id}
               product={product}

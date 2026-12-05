@@ -20,6 +20,7 @@ export default function AdminProductsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [extraMockups, setExtraMockups] = useState<string[]>([]);
   const [extraModels, setExtraModels] = useState<string[]>([]);
+  const [autoCodeFromFile, setAutoCodeFromFile] = useState(true);
 
   const [formData, setFormData] = useState({
     code: '',
@@ -355,6 +356,15 @@ export default function AdminProductsPage() {
                     onChange={(e) => setFormData({ ...formData, code: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold focus:border-brand-blue focus:outline-none"
                   />
+                  <label className="inline-flex items-center gap-1.5 mt-1.5 cursor-pointer text-[11px] text-slate-600 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={autoCodeFromFile}
+                      onChange={(e) => setAutoCodeFromFile(e.target.checked)}
+                      className="w-3.5 h-3.5 text-brand-blue rounded"
+                    />
+                    <span>ດຶງລະຫັດຈາກຊື່ຮູບອັດຕະໂນມັດ</span>
+                  </label>
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">ໝວດໝູ່ (Category):</label>
@@ -396,8 +406,17 @@ export default function AdminProductsPage() {
                     sublabel="ຮູບມັອກອັບເສື້ອທີ່ເຫັນລາຍລະອຽດໜ້າ-ຫຼັງຊັດເຈນ (ບັງຄັບ)"
                     value={formData.imageMockup}
                     onChange={(url) => {
+                      let extractedCode = formData.code;
+                      if (autoCodeFromFile && url) {
+                        const rawName = url.split('/').pop()?.split('?')[0] || '';
+                        const cleaned = rawName
+                          .replace(/^product_\d+_/, '')
+                          .replace(/\.[^.]+$/, '');
+                        if (cleaned) extractedCode = cleaned;
+                      }
                       setFormData({
                         ...formData,
+                        code: extractedCode,
                         imageMockup: url,
                         imageFront: url,
                       });
