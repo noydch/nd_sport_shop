@@ -12,7 +12,7 @@ export default function LoginPage() {
   const [authMethod, setAuthMethod] = useState<'phone' | 'email' | 'password'>('phone');
   const [staffIdentifier, setStaffIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [phone, setPhone] = useState('020 5887 2883');
+  const [phone, setPhone] = useState('020 ...');
   const [email, setEmail] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpToken, setOtpToken] = useState('');
@@ -102,7 +102,7 @@ export default function LoginPage() {
 
   return (
     <div className="py-14 max-w-lg mx-auto px-4 sm:px-6">
-      
+
       {/* Card Header */}
       <div className="text-center mb-8">
         <div className="w-14 h-14 rounded-2xl bg-brand-blue flex items-center justify-center text-white mx-auto shadow-lg shadow-brand-blue/20 mb-3">
@@ -118,7 +118,7 @@ export default function LoginPage() {
 
       {/* Main Login Card */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm relative">
-        
+
         {/* If already logged in */}
         {user ? (
           <div className="text-center py-4 space-y-4">
@@ -128,9 +128,8 @@ export default function LoginPage() {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase">ເຂົ້າສູ່ລະບົບແລ້ວໃນຖານະ:</p>
               <h2 className="text-xl font-black text-slate-900 mt-0.5">{profile?.full_name}</h2>
-              <span className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-black uppercase ${
-                role === 'superadmin' ? 'bg-rose-100 text-rose-700' : role === 'admin' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-brand-blue'
-              }`}>
+              <span className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-black uppercase ${role === 'superadmin' ? 'bg-rose-100 text-rose-700' : role === 'admin' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-brand-blue'
+                }`}>
                 Role: {role}
               </span>
             </div>
@@ -166,9 +165,8 @@ export default function LoginPage() {
                   setErrorMsg(null);
                   setSuccessMsg(null);
                 }}
-                className={`py-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${
-                  authMethod === 'phone' ? 'bg-white text-brand-blue shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`py-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${authMethod === 'phone' ? 'bg-white text-brand-blue shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 <Phone className="w-3.5 h-3.5" />
                 <span>ເບີໂທ (WhatsApp OTP)</span>
@@ -181,9 +179,8 @@ export default function LoginPage() {
                   setErrorMsg(null);
                   setSuccessMsg(null);
                 }}
-                className={`py-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${
-                  authMethod === 'email' ? 'bg-white text-brand-blue shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`py-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${authMethod === 'email' ? 'bg-white text-brand-blue shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 <Mail className="w-3.5 h-3.5" />
                 <span>ອີເມວ (Email OTP)</span>
@@ -195,9 +192,8 @@ export default function LoginPage() {
                   setErrorMsg(null);
                   setSuccessMsg(null);
                 }}
-                className={`py-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${
-                  authMethod === 'password' ? 'bg-white text-brand-blue shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`py-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${authMethod === 'password' ? 'bg-white text-brand-blue shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 <span>ລະຫັດຜ່ານ (ຮ້ານຄ້າ)</span>
@@ -228,7 +224,7 @@ export default function LoginPage() {
                   <input
                     type="text"
                     required
-                    placeholder="ເຊັ່ນ: 58872883 ຫຼື noy"
+                    placeholder="ເຊັ່ນ: 55532553 ຫຼື noy"
                     value={staffIdentifier}
                     onChange={(e) => setStaffIdentifier(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none text-sm"
@@ -270,7 +266,7 @@ export default function LoginPage() {
                       <input
                         type="tel"
                         required
-                        placeholder="020 5887 2883 ຫຼື +856 20 ..."
+                        placeholder="020 ..."
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-brand-blue bg-slate-50 focus:bg-white transition"
