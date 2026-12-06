@@ -7,7 +7,7 @@ import { CategoryFilter } from '@/components/CategoryFilter';
 import { CategoryId, Product } from '@/types';
 import { getProducts } from '@/lib/services/products-service';
 import { normalizeCollar } from '@/lib/services/collars-service';
-import { Search, Shirt } from 'lucide-react';
+import { LoaderCircle, Search, Shirt } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { TRANSLATIONS } from '@/i18n/translations';
 
@@ -106,14 +106,21 @@ export default function ProductsPage() {
             className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:border-brand-blue shadow-sm"
           />
         </div>
-        <span className="text-xs font-bold text-slate-500 shrink-0">
-          ພົບ {filtered.length} ລາຍການ
+        <span className="text-xs font-bold text-slate-500 shrink-0" aria-live="polite">
+          {loading ? (
+            <span className="inline-flex items-center gap-1.5 text-brand-blue">
+              <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              {({ lo: 'ກຳລັງໂຫຼດເສື້ອ...', th: 'กำลังโหลดเสื้อ...', en: 'Loading jerseys...', zh: '正在加载球衣...' })[language]}
+            </span>
+          ) : (
+            ({ lo: `ພົບ ${filtered.length} ລາຍການ`, th: `พบ ${filtered.length} รายการ`, en: `${filtered.length} items found`, zh: `找到 ${filtered.length} 件商品` })[language]
+          )}
         </span>
       </div>
 
       {/* Products Grid */}
       {loading ? (
-        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+        <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3" aria-busy="true">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
             <div
               key={i}

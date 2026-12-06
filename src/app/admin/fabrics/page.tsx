@@ -5,6 +5,7 @@ import { FabricItem } from '@/data/fabrics';
 import { getFabrics, createFabric, updateFabric, deleteFabric } from '@/lib/services/fabrics-service';
 import { PlusCircle, Edit2, Trash2, X, Layers, Loader2, RefreshCw } from 'lucide-react';
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
+import { ImageDropzone } from '@/components/admin/ImageDropzone';
 
 export default function AdminFabricsPage() {
   const [fabrics, setFabrics] = useState<FabricItem[]>([]);
@@ -287,15 +288,13 @@ export default function AdminFabricsPage() {
                 />
               </div>
 
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Image Path / URL:</label>
-                <input
-                  type="text"
-                  value={formData.image}
-                  onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none"
-                />
-              </div>
+              <ImageDropzone
+                label="ຮູບຜ້າ (Fabric Image)"
+                sublabel="ອັບໂຫຼດຮູບຜ້າ ຫຼື ວາງ URL ຮູບ"
+                value={formData.image}
+                onChange={(url) => setFormData((current) => ({ ...current, image: url }))}
+                required
+              />
 
               <div className="pt-4 flex justify-end gap-2 border-t border-slate-100">
                 <button

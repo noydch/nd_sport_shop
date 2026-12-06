@@ -11,7 +11,7 @@ import { getFabrics } from '@/lib/services/fabrics-service';
 import { FabricItem } from '@/data/fabrics';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { TRANSLATIONS } from '@/i18n/translations';
-import { ArrowRight, Layers, Sparkles, Eye, ShieldCheck, Search } from 'lucide-react';
+import { ArrowRight, Layers, Sparkles, Eye, ShieldCheck, Search, LoaderCircle } from 'lucide-react';
 
 const WhatsAppIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -21,6 +21,7 @@ const WhatsAppIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' 
 
 export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
   const [fabrics, setFabrics] = useState<FabricItem[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [searchCode, setSearchCode] = useState('');
@@ -29,10 +30,15 @@ export default function HomePage() {
 
   useEffect(() => {
     const loadData = async () => {
-      const prodList = await getProducts();
-      const fabList = await getFabrics();
-      setProducts(prodList);
-      setFabrics(fabList);
+      try {
+        const [prodList, fabList] = await Promise.all([getProducts(), getFabrics()]);
+        setProducts(prodList);
+        setFabrics(fabList);
+      } catch (error) {
+        console.error('Could not load homepage products and fabrics:', error);
+      } finally {
+        setProductsLoading(false);
+      }
     };
     loadData();
   }, []);
@@ -77,8 +83,23 @@ export default function HomePage() {
         </div>
 
         {/* Product Cards Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3">
-          {(searchCode.trim()
+        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3" aria-busy={productsLoading}>
+          {productsLoading ? (
+            Array.from({ length: 12 }, (_, index) => (
+              <div key={index} className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm animate-pulse">
+                <div className="flex items-center justify-between border-b border-slate-100 px-2.5 py-2">
+                  <div className="h-4 w-12 rounded-md bg-slate-200" />
+                  <div className="h-4 w-16 rounded-full bg-slate-100" />
+                </div>
+                <div className="aspect-square bg-slate-100" />
+                <div className="space-y-2 p-3">
+                  <div className="h-3 w-3/4 rounded bg-slate-100" />
+                  <div className="h-3 w-1/2 rounded bg-slate-100" />
+                  <div className="mt-3 h-8 rounded-xl bg-slate-100" />
+                </div>
+              </div>
+            ))
+          ) : (searchCode.trim()
             ? products.filter((p) =>
                 p.code.toLowerCase().includes(searchCode.trim().toLowerCase()) ||
                 p.nameLao?.toLowerCase().includes(searchCode.trim().toLowerCase())

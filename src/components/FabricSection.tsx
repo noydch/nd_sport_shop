@@ -1,13 +1,33 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FABRICS, FABRIC_PRICE_INFO, FabricItem } from '../data/fabrics';
+import { getFabrics } from '@/lib/services/fabrics-service';
 import { Sparkles, CheckCircle2, MessageCircle, Eye, X, Layers, Tag } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { TRANSLATIONS } from '../i18n/translations';
 
 export const FabricSection: React.FC = () => {
+  const [fabrics, setFabrics] = useState<FabricItem[]>([]);
+  const [isLoadingFabrics, setIsLoadingFabrics] = useState(true);
   const [selectedFabric, setSelectedFabric] = useState<FabricItem | null>(null);
   const { language } = useLanguage();
   const t = TRANSLATIONS.fabric;
+
+  useEffect(() => {
+    let mounted = true;
+    getFabrics()
+      .then((items) => {
+        if (mounted) setFabrics(items.length ? items : FABRICS);
+      })
+      .catch((error) => {
+        console.error('Could not load fabrics:', error);
+        if (mounted) setFabrics(FABRICS);
+      })
+      .finally(() => {
+        if (mounted) setIsLoadingFabrics(false);
+      });
+
+    return () => { mounted = false; };
+  }, []);
 
   return (
     <section id="fabric" className="py-12 sm:py-20 bg-white border-t border-slate-200 scroll-mt-20 w-full overflow-hidden">
@@ -52,8 +72,18 @@ export const FabricSection: React.FC = () => {
         </div>
 
         {/* Fabric Cards Grid (7 Fabrics) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {FABRICS.map((fabric) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" aria-busy={isLoadingFabrics}>
+          {isLoadingFabrics ? Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="overflow-hidden rounded-2xl border border-slate-200 bg-white animate-pulse">
+              <div className="aspect-square bg-slate-100" />
+              <div className="space-y-3 p-5">
+                <div className="h-5 w-2/3 rounded bg-slate-100" />
+                <div className="h-3 w-1/2 rounded bg-slate-100" />
+                <div className="h-3 w-full rounded bg-slate-100" />
+                <div className="h-9 w-full rounded-xl bg-slate-100" />
+              </div>
+            </div>
+          )) : fabrics.map((fabric) => {
             const fabricName = language === 'th' ? fabric.nameThai : language === 'en' ? fabric.nameEng : fabric.nameLao;
             const fabricDesc = language === 'th' ? fabric.descriptionThai : fabric.descriptionLao;
             const popularFor = language === 'th' ? fabric.popularForThai : fabric.popularForLao;
@@ -74,11 +104,6 @@ export const FabricSection: React.FC = () => {
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                     loading="lazy"
                   />
-
-                  {/* Top Badge */}
-                  <div className="absolute top-3 right-3 bg-amber-400 text-slate-900 font-black text-xs px-2.5 py-1 rounded-md shadow-sm border border-amber-500/30">
-                    {fabric.nameLao}
-                  </div>
 
                   {/* Hover overlay hint */}
                   <div className="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
