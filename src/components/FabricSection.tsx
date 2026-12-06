@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FABRICS, FABRIC_PRICE_INFO, FabricItem } from '../data/fabrics';
 import { getFabrics } from '@/lib/services/fabrics-service';
-import { Sparkles, CheckCircle2, MessageCircle, Eye, X, Layers, Tag } from 'lucide-react';
+import { Sparkles, CheckCircle2, MessageCircle, Eye, X, Layers } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { TRANSLATIONS } from '../i18n/translations';
 
@@ -48,27 +48,6 @@ export const FabricSection: React.FC = () => {
             </p>
           </div>
 
-          {/* Quick Price Reference Badge */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs shrink-0 max-w-sm">
-            <span className="font-bold text-slate-800 flex items-center gap-1.5 mb-1.5 text-brand-blue">
-              <Tag className="w-3.5 h-3.5" />
-              <span>{t.priceStandard[language]}</span>
-            </span>
-            <div className="space-y-1 text-slate-600 text-[11px]">
-              <div className="flex justify-between">
-                <span>{t.roundNeck[language]}</span>
-                <span className="font-bold text-slate-900">{FABRIC_PRICE_INFO.roundNeck}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>{t.collar[language]}</span>
-                <span className="font-bold text-slate-900">{FABRIC_PRICE_INFO.collar}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>{t.collarLongSleeve[language]}</span>
-                <span className="font-bold text-slate-900">{FABRIC_PRICE_INFO.collarLongSleeve}</span>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Fabric Cards Grid (7 Fabrics) */}
