@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { Product } from '../types';
-import { Eye, CheckCircle2 } from 'lucide-react';
+import { Eye } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { TRANSLATIONS } from '../i18n/translations';
 
@@ -17,19 +17,8 @@ interface ProductCardProps {
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenModal }) => {
-  const [viewMode, setViewMode] = useState<'mockup' | 'model' | 'front' | 'back'>('mockup');
   const { language } = useLanguage();
   const t = TRANSLATIONS.catalog;
-
-  const hasModel = Boolean(product.imageModel || (product.imageBack && product.imageBack !== product.imageMockup));
-  const modelImage = product.imageModel || product.imageBack || '';
-
-  const getImageSrc = () => {
-    if (viewMode === 'model' && hasModel) return modelImage;
-    if (viewMode === 'front') return product.imageFront;
-    if (viewMode === 'back') return product.imageBack;
-    return product.imageMockup;
-  };
 
   const getProductName = () => {
     if (language === 'th') return product.nameThai;
@@ -83,63 +72,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenModal }
         onClick={() => onOpenModal(product)}
       >
         <img
-          src={getImageSrc()}
+          src={product.imageMockup || product.imageFront}
           alt={product.nameThai}
           className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
           loading="lazy"
         />
-
-        {/* View Switcher Overlay (Model / Mockup / Views) */}
-        {hasModel ? (
-          <div
-            className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-slate-200 z-10 opacity-90 group-hover:opacity-100 transition whitespace-nowrap"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setViewMode('mockup')}
-              className={`px-2.5 py-1 text-[10px] font-bold rounded-lg transition ${viewMode === 'mockup' ? 'bg-brand-blue text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-            >
-              ລາຍເສື້ອ
-            </button>
-            <button
-              onClick={() => setViewMode('model')}
-              className={`px-2.5 py-1 text-[10px] font-bold rounded-lg transition ${viewMode === 'model' ? 'bg-brand-blue text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-            >
-              ນາຍແບບ
-            </button>
-          </div>
-        ) : (
-          product.imageFront && product.imageBack && product.imageFront !== product.imageMockup && product.imageBack !== product.imageMockup && (
-            <div
-              className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-slate-200 z-10 opacity-90 group-hover:opacity-100 transition whitespace-nowrap"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                onClick={() => setViewMode('mockup')}
-                className={`px-2 py-1 text-[10px] font-bold rounded-lg transition ${viewMode === 'mockup' ? 'bg-brand-blue text-white' : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-              >
-                {TRANSLATIONS.modal.mockupFull[language].split(' ')[0]}
-              </button>
-              <button
-                onClick={() => setViewMode('front')}
-                className={`px-2 py-1 text-[10px] font-bold rounded-lg transition ${viewMode === 'front' ? 'bg-brand-blue text-white' : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-              >
-                {TRANSLATIONS.modal.frontView[language]}
-              </button>
-              <button
-                onClick={() => setViewMode('back')}
-                className={`px-2 py-1 text-[10px] font-bold rounded-lg transition ${viewMode === 'back' ? 'bg-brand-blue text-white' : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-              >
-                {TRANSLATIONS.modal.backView[language]}
-              </button>
-            </div>
-          )
-        )}
 
         {/* Floating Quick View hint */}
         <div className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
