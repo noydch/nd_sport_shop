@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "functions": {
+    "/api/banners": {},
+    "/api/admin/banners/upload": {},
+    "/api/admin/banners": {},
+    "/api/admin/accounts": {}
+  }
+}

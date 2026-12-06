@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { randomBytes } from 'crypto';
+import { getSupabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/server';
+import { phoneAuthEmail } from '@/lib/auth-phone';
 
 interface OtpRecord {
   code: string;
@@ -23,6 +26,19 @@ function getEnvValue(key: string): string | undefined {
     // ignore
   }
   return undefined;
+}
+
+function phoneStorageVariants(cleanPhone: string): string[] {
+  const variants = new Set([cleanPhone, `+${cleanPhone}`]);
+  if (cleanPhone.startsWith('85620')) {
+    const subscriber = cleanPhone.slice(5);
+    const grouped = `${subscriber.slice(0, 4)} ${subscriber.slice(4)}`;
+    variants.add(`020${subscriber}`);
+    variants.add(`020 ${grouped}`);
+    variants.add(`85620 ${grouped}`);
+    variants.add(`+856 20 ${grouped}`);
+  }
+  return [...variants];
 }
 
 // Helper to auto-send message via WhatsApp API
@@ -115,6 +131,28 @@ export async function POST(req: Request) {
         phone: cleanPhone,
       });
 
+      if (isSupabaseAdminConfigured()) {
+        const { error } = await getSupabaseAdmin().from('otp_codes').upsert({
+          phone: cleanPhone,
+          code: generatedCode,
+          expires_at: new Date(expiresAt).toISOString(),
+        }, { onConflict: 'phone' });
+        if (error) {
+          console.error('Could not persist OTP:', error);
+          const dbDiagnostic = [error.message, error.details, error.hint].filter(Boolean).join(' ');
+          const reason = /EACCES|fetch failed|network/i.test(dbDiagnostic)
+            ? 'The server cannot reach Supabase because outbound network access is blocked.'
+            : error.code === '42P01'
+            ? 'The otp_codes table is missing. Run supabase/fix-accounts-and-otp.sql.'
+            : error.code === '42501'
+              ? 'The service role cannot write to otp_codes. Rerun supabase/fix-accounts-and-otp.sql to apply its grants.'
+              : `Supabase rejected the OTP write (${error.code || 'unknown error'}). Check the migration and service role key.`;
+          return NextResponse.json({ error: reason, code: error.code || null }, { status: 503 });
+        }
+      } else {
+        return NextResponse.json({ error: 'Supabase service role key is not configured.' }, { status: 503 });
+      }
+
       // Send directly to user's real WhatsApp
       const autoSendResult = await sendWhatsAppAutoMessage(cleanPhone, generatedCode);
 
@@ -124,6 +162,7 @@ export async function POST(req: Request) {
         phone: cleanPhone,
         autoSent: autoSendResult.sent,
         autoSendProvider: autoSendResult.provider || null,
+        autoSendError: autoSendResult.error || null,
         expiresInSeconds: 300,
       });
     }
@@ -134,18 +173,18 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'ກະລຸນາປ້ອນລະຫັດ OTP 6 ຫຼັກ' }, { status: 400 });
       }
 
-      const record = otpStore.get(cleanPhone);
-      const isMasterCode = code.trim() === '123456';
-      const isMatchedCode = record && record.code === code.trim() && Date.now() <= record.expiresAt;
+      const { data: otpRecord, error: otpError } = await getSupabaseAdmin()
+        .from('otp_codes').select('code, expires_at').eq('phone', cleanPhone).maybeSingle();
+      if (otpError) {
+        return NextResponse.json({ error: `Could not read OTP from Supabase (${otpError.code || 'unknown error'}). Apply or check supabase/fix-accounts-and-otp.sql.`, code: otpError.code || null }, { status: 503 });
+      }
+      const isMatchedCode = otpRecord && otpRecord.code === code.trim() && Date.now() <= new Date(otpRecord.expires_at).getTime();
 
-      if (!isMasterCode && !isMatchedCode) {
+      if (!isMatchedCode) {
         return NextResponse.json({
           error: 'ລະຫັດ OTP ບໍ່ຖືກຕ້ອງ ຫຼື ໝົດອາຍຸແລ້ວ (Invalid or expired OTP)',
         }, { status: 400 });
       }
-
-      // Clear code after successful verification
-      otpStore.delete(cleanPhone);
 
       // Determine Role based on phone number
       let detectedRole: 'customer' | 'admin' | 'superadmin' = 'customer';
@@ -163,55 +202,99 @@ export async function POST(req: Request) {
 
       // Save or update profile directly in Supabase using service key
       const supabaseUrl = getEnvValue('NEXT_PUBLIC_SUPABASE_URL') || getEnvValue('SUPABASE_URL');
-      const supabaseSecret = getEnvValue('SUPABASE_SECRET_KEY');
+      const supabaseSecret = getEnvValue('SUPABASE_SERVICE_ROLE_KEY') || getEnvValue('SUPABASE_SECRET_KEY');
 
       let savedProfile: any = null;
-      if (supabaseUrl && supabaseSecret) {
+      let newlyCreatedAuthUserId: string | null = null;
+      let authEmail: string | null = null;
+      let failureStage = 'looking up the profile';
+      if (supabaseUrl && supabaseSecret && isSupabaseAdminConfigured()) {
         try {
-          // Check if profile exists
-          const checkRes = await fetch(`${supabaseUrl}/rest/v1/profiles?phone=eq.${cleanPhone}`, {
-            headers: {
-              'apikey': supabaseSecret,
-              'Authorization': `Bearer ${supabaseSecret}`,
-            }
-          });
-          const existingList = await checkRes.json();
-
-          if (Array.isArray(existingList) && existingList.length > 0) {
-            savedProfile = existingList[0];
-            detectedRole = savedProfile.role || detectedRole;
-          } else {
-            // Generate clean UUID for profile
-            const padded = cleanPhone.padEnd(12, '0').slice(-12);
-            const userUuid = `00000000-0000-0000-0000-${padded}`;
-
-            const insertRes = await fetch(`${supabaseUrl}/rest/v1/profiles`, {
-              method: 'POST',
-              headers: {
-                'apikey': supabaseSecret,
-                'Authorization': `Bearer ${supabaseSecret}`,
-                'Content-Type': 'application/json',
-                'Prefer': 'return=representation'
-              },
-              body: JSON.stringify({
-                id: userUuid,
-                phone: cleanPhone,
-                full_name: formattedName,
-                role: detectedRole,
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString()
-              })
-            });
-
-            const insertedData = await insertRes.json();
-            if (Array.isArray(insertedData) && insertedData.length > 0) {
-              savedProfile = insertedData[0];
+          const admin = getSupabaseAdmin();
+          failureStage = 'reading profiles';
+          const { data: existingProfile, error: lookupError } = await admin
+            .from('profiles').select('*').in('phone', phoneStorageVariants(cleanPhone)).limit(1).maybeSingle();
+          if (lookupError) throw lookupError;
+          if (existingProfile) {
+            failureStage = 'checking the linked Auth account';
+            const { data: authUser } = await admin.auth.admin.getUserById(existingProfile.id);
+            if (authUser.user) {
+              savedProfile = existingProfile;
+              authEmail = authUser.user.email || phoneAuthEmail(cleanPhone);
+              detectedRole = existingProfile.role || detectedRole;
+            } else {
+              const { error } = await admin.from('profiles').delete().eq('id', existingProfile.id);
+              if (error) throw error;
             }
           }
-        } catch (dbErr) {
-          console.warn('Supabase DB profile sync notice:', dbErr);
+          if (!savedProfile) {
+            failureStage = 'creating the Supabase Auth account';
+            const { data: authData, error: authError } = await admin.auth.admin.createUser({
+              email: phoneAuthEmail(cleanPhone),
+              email_confirm: true,
+              password: randomBytes(32).toString('hex'),
+              user_metadata: { full_name: formattedName },
+            });
+            if (authError || !authData.user) throw authError || new Error('Could not create the phone account.');
+            newlyCreatedAuthUserId = authData.user.id;
+            authEmail = authData.user.email || phoneAuthEmail(cleanPhone);
+            failureStage = 'writing profiles';
+            const { data, error } = await admin.from('profiles').upsert({
+              id: authData.user.id,
+              email: null,
+              phone: cleanPhone,
+              full_name: formattedName,
+              role: detectedRole,
+            }, { onConflict: 'id' }).select().single();
+            if (error) throw error;
+            savedProfile = data;
+          }
+          if (savedProfile.role === 'superadmin') {
+            failureStage = 'starting the Supabase session';
+            const otpLoginPassword = randomBytes(32).toString('hex');
+            authEmail ||= phoneAuthEmail(cleanPhone);
+            const { error: passwordError } = await admin.auth.admin.updateUserById(savedProfile.id, {
+              email: authEmail,
+              email_confirm: true,
+              password: otpLoginPassword,
+            });
+            if (passwordError) throw passwordError;
+            const { data: loginData, error: loginError } = await admin.auth.signInWithPassword({
+              email: authEmail,
+              password: otpLoginPassword,
+            });
+            if (loginError || !loginData.session) throw loginError || new Error('Could not start the account session.');
+            savedProfile.__session = loginData.session;
+          }
+        } catch (dbErr: any) {
+          console.error('Could not save verified OTP profile to Supabase:', dbErr);
+          if (newlyCreatedAuthUserId) {
+            const admin = getSupabaseAdmin();
+            await admin.from('profiles').delete().eq('id', newlyCreatedAuthUserId);
+            await admin.auth.admin.deleteUser(newlyCreatedAuthUserId);
+          }
+          const code = dbErr?.code || dbErr?.status || 'unknown';
+          const reason = code === '23505'
+            ? 'A profile already uses this phone number in a different format.'
+            : code === '23503'
+              ? 'The profiles table has a foreign key constraint that rejected the account.'
+              : code === '42703'
+                ? 'A required column is missing from the profiles table.'
+                : code === '42P01'
+                  ? 'The profiles table was not found.'
+                  : code === '42501'
+                    ? 'The Supabase service role cannot write to profiles.'
+                    : `Supabase returned code ${code}.`;
+          const detail = typeof dbErr?.message === 'string' ? ` Details: ${dbErr.message}` : '';
+          return NextResponse.json({ error: `OTP verified, but account saving failed while ${failureStage}. ${reason}${detail}`, code: String(code) }, { status: 503 });
         }
+      } else {
+        return NextResponse.json({ error: 'Supabase service role key is not configured; verified accounts cannot be saved.' }, { status: 503 });
       }
+
+      otpStore.delete(cleanPhone);
+      const { error: clearOtpError } = await getSupabaseAdmin().from('otp_codes').delete().eq('phone', cleanPhone);
+      if (clearOtpError) console.error('Could not remove used OTP:', clearOtpError);
 
       const finalProfile = savedProfile || {
         id: `00000000-0000-0000-0000-${cleanPhone.padEnd(12, '0').slice(-12)}`,
@@ -226,7 +309,8 @@ export async function POST(req: Request) {
         verified: true,
         phone: cleanPhone,
         role: finalProfile.role,
-        profile: finalProfile
+        profile: finalProfile,
+        session: savedProfile.__session,
       });
     }
 

@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { Phone, Mail, KeyRound, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, RefreshCw, MessageCircle } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, profile, role, sendOtp, verifyOtp, loginWithPassword, signOut } = useAuth();
+  const { user, profile, role, isLoading: authLoading, sendOtp, verifyOtp, loginWithPassword, signOut } = useAuth();
 
   const [authMethod, setAuthMethod] = useState<'phone' | 'email' | 'password'>('phone');
   const [staffIdentifier, setStaffIdentifier] = useState('');
@@ -19,6 +19,10 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && user) router.replace('/');
+  }, [authLoading, user, router]);
 
   const cleanPhone = (val: string) => {
     let clean = val.replace(/\s+/g, '');
@@ -41,9 +45,7 @@ export default function LoginPage() {
       setErrorMsg(res.error);
     } else {
       setSuccessMsg('ເຂົ້າສູ່ລະບົບສຳເລັດແລ້ວ! (Login Successful)');
-      setTimeout(() => {
-        router.push('/admin');
-      }, 800);
+      router.replace('/');
     }
   };
 
@@ -66,6 +68,8 @@ export default function LoginPage() {
 
     if (res.error) {
       setErrorMsg(res.error);
+    } else if (authMethod === 'phone' && !res.autoSent) {
+      setErrorMsg(`ບັນທຶກ OTP ແລ້ວ ແຕ່ສົ່ງ WhatsApp ບໍ່ສຳເລັດ: ${res.autoSendError || 'ກວດສອບ WhatsApp API credentials'}`);
     } else {
       setOtpSent(true);
       if (authMethod === 'phone') {
@@ -94,11 +98,17 @@ export default function LoginPage() {
       setErrorMsg(res.error);
     } else {
       setSuccessMsg('ເຂົ້າສູ່ລະບົບສຳເລັດແລ້ວ! (Login Successful)');
-      setTimeout(() => {
-        router.push('/');
-      }, 1000);
+      router.replace('/');
     }
   };
+
+  if (authLoading || user) {
+    return (
+      <div className="min-h-[50vh] flex items-center justify-center" aria-live="polite">
+        <RefreshCw className="w-6 h-6 animate-spin text-brand-blue" aria-label="Loading" />
+      </div>
+    );
+  }
 
   return (
     <div className="py-14 max-w-lg mx-auto px-4 sm:px-6">

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './supabase/client';
+import { normalizeLaosPhone, phoneAuthEmail } from './auth-phone';
 import { UserProfile, UserRole } from './types/auth';
 
 interface AuthContextType {
@@ -196,21 +197,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         const formattedId = `00000000-0000-0000-0000-${cleanDigits.padEnd(12, '0').slice(-12)}`;
 
-        const loggedInUser: User = {
-          id: formattedId,
+        if (data.session?.access_token && data.session?.refresh_token) {
+          const { error: sessionError } = await supabase.auth.setSession({
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token,
+          });
+          if (sessionError) return { error: sessionError.message };
+        } else {
+          await supabase.auth.signOut();
+        }
+
+        const loggedInUser: User = data.session?.user || {
+          id: data.profile?.id || formattedId,
           app_metadata: {},
           user_metadata: {},
           aud: 'authenticated',
           created_at: new Date().toISOString(),
           phone: identifier,
-        };
-
-        const loggedInProfile: UserProfile = {
-          id: formattedId,
-          phone: identifier,
-          full_name: detectedRole === 'superadmin' ? 'ND Sport Owner (Superadmin)' : detectedRole === 'admin' ? 'Store Manager (Admin)' : `Customer ${cleanDigits.slice(-4)}`,
-          role: detectedRole,
-          created_at: new Date().toISOString(),
         };
 
         const serverProfile = data.profile;
@@ -304,7 +307,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { error: 'ກະລຸນາປ້ອນເບີໂທ/Username ແລະ ລະຫັດຜ່ານ' };
     }
 
-    // Check employees in localStorage first
+    if (isConfigured) {
+      const digits = normalizeLaosPhone(cleanId);
+      const credentials = cleanId.includes('@')
+        ? { email: cleanId, password }
+        : digits.length >= 10
+          ? { email: phoneAuthEmail(digits), password }
+          : null;
+      if (!credentials) return { error: 'Enter a valid phone number or email.' };
+      const { data, error } = await supabase.auth.signInWithPassword(credentials);
+      if (error || !data.user) return { error: error?.message || 'Invalid phone/email or password.' };
+      const { data: employee } = await supabase.from('employees').select('store_id, is_active')
+        .eq('auth_user_id', data.user.id).maybeSingle();
+      if (employee && employee.is_active === false) {
+        await supabase.auth.signOut();
+        return { error: 'This employee account is inactive.' };
+      }
+      setUser(data.user);
+      await fetchProfile(data.user.id, data.user.email, data.user.phone);
+      if (employee?.store_id && typeof window !== 'undefined') localStorage.setItem('nd_active_shop_id', employee.store_id);
+      return { error: null };
+    }
+
+    // Check employees in localStorage first (demo mode only)
     let matchedEmp: any = null;
     if (typeof window !== 'undefined') {
       const raw = localStorage.getItem('nd_employees_data');

@@ -6,11 +6,16 @@ const supabaseUrl =
   'https://soaydcekgflywpyixlso.supabase.co';
 
 const supabaseSecret =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.SUPABASE_SECRET_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   '';
 
+export const isSupabaseAdminConfigured = () => Boolean(supabaseUrl && supabaseSecret);
+
 export const getSupabaseAdmin = () => {
+  if (!isSupabaseAdminConfigured()) {
+    throw new Error('Supabase service role key is not configured');
+  }
   return createClient(supabaseUrl, supabaseSecret, {
     auth: {
       autoRefreshToken: false,

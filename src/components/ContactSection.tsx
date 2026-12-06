@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Phone, MessageCircle, Send, Clock } from 'lucide-react';
+import { Phone, MessageCircle, Clock } from 'lucide-react';
 
 const FacebookIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -276,7 +276,7 @@ export const ContactSection: React.FC = () => {
                 type="submit"
                 className="w-full flex items-center justify-center gap-2 bg-brand-blue hover:bg-brand-lightBlue text-white py-3.5 px-6 rounded-xl font-bold text-sm shadow-md shadow-brand-blue/20 transition-all"
               >
-                <Send className="w-4 h-4" />
+                <WhatsAppIcon className="w-4 h-4" />
                 <span>ສົ່ງຂໍ້ມູນໄປຍັງ WhatsApp ຂອງຮ້ານ</span>
               </button>
             </form>

@@ -1,71 +1,19 @@
 import { Customer, UserRole } from '@/lib/types/auth';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 
-const STORAGE_KEY = 'nd_customers_data';
-
-const INITIAL_CUSTOMERS: Customer[] = [
-  {
-    id: 'cust-1',
-    name: 'Somphone Vongsa',
-    phone: '020 5887 2883',
-    email: 'somphone@ndsport.com',
-    ordersCount: 8,
-    totalSpent: 4500000,
-    lastOrderDate: '2026-11-20',
-    role: 'superadmin',
-  },
-  {
-    id: 'cust-2',
-    name: 'Keo Phommavong',
-    phone: '020 5567 0228',
-    email: 'keo.manager@ndsport.com',
-    ordersCount: 5,
-    totalSpent: 2800000,
-    lastOrderDate: '2026-11-18',
-    role: 'admin',
-  },
-  {
-    id: 'cust-3',
-    name: 'Vannasack Sayasane',
-    phone: '020 9988 7766',
-    email: 'vannasack@gmail.com',
-    ordersCount: 3,
-    totalSpent: 1200000,
-    lastOrderDate: '2026-11-22',
-    role: 'customer',
-  },
-  {
-    id: 'cust-4',
-    name: 'Bounmy Inthavong',
-    phone: '020 7711 2233',
-    email: 'bounmy.fc@gmail.com',
-    ordersCount: 2,
-    totalSpent: 850000,
-    lastOrderDate: '2026-11-15',
-    role: 'customer',
-  },
-  {
-    id: 'cust-5',
-    name: 'Noy Davanh',
-    phone: '020 5432 1098',
-    email: 'noy.runner@gmail.com',
-    ordersCount: 4,
-    totalSpent: 1950000,
-    lastOrderDate: '2026-11-23',
-    role: 'customer',
-  },
-];
-
 export const getCustomers = async (): Promise<Customer[]> => {
   if (isSupabaseConfigured()) {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (data && !error && data.length > 0) {
-        return data.map((item: any) => ({
+      const { data: sessionData } = await supabase.auth.getSession();
+      const response = await fetch('/api/admin/accounts', {
+        cache: 'no-store',
+        headers: sessionData.session?.access_token
+          ? { Authorization: `Bearer ${sessionData.session.access_token}` }
+          : {},
+      });
+      const result = await response.json();
+      if (response.ok && Array.isArray(result.profiles)) {
+        const profiles = result.profiles.map((item: any) => ({
           id: item.id,
           name: item.full_name || 'Customer',
           phone: item.phone || 'N/A',
@@ -74,40 +22,50 @@ export const getCustomers = async (): Promise<Customer[]> => {
           totalSpent: 300000,
           lastOrderDate: new Date(item.created_at).toISOString().split('T')[0],
           role: item.role as UserRole,
+          roleEditable: true,
         }));
+        const profileIds = new Set(result.profiles.map((item: any) => item.id));
+        const employeePhones = new Set<string>(profiles.map((profile: Customer) => profile.phone.replace(/\D/g, '')));
+        const unlinkedEmployees = (Array.isArray(result.employees) ? result.employees : [])
+          .filter((employee: any) => !profileIds.has(employee.auth_user_id) && !employeePhones.has(String(employee.phone || '').replace(/\D/g, '')))
+          .map((employee: any) => ({
+            id: employee.auth_user_id || employee.id,
+            name: employee.full_name || 'Employee',
+            phone: employee.phone || 'N/A',
+            email: employee.email || undefined,
+            ordersCount: 0,
+            totalSpent: 0,
+            lastOrderDate: new Date(employee.created_at || Date.now()).toISOString().slice(0, 10),
+            role: (employee.role === 'owner' ? 'admin' : 'graphic') as UserRole,
+            roleEditable: false,
+          }));
+        return [...profiles, ...unlinkedEmployees];
       }
+      console.error('Error loading real accounts:', result.error);
+      return [];
     } catch (err) {
       console.warn('Error fetching customers from Supabase', err);
+      return [];
     }
   }
-
-  if (typeof window !== 'undefined') {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        console.error(e);
-      }
-    }
-  }
-
-  return INITIAL_CUSTOMERS;
+  return [];
 };
 
 export const updateCustomerRole = async (id: string, newRole: UserRole): Promise<boolean> => {
   if (isSupabaseConfigured()) {
-    try {
-      await supabase.from('profiles').update({ role: newRole }).eq('id', id);
-    } catch (err) {
-      console.error('Error updating profile role in Supabase', err);
-    }
-  }
-
-  if (typeof window !== 'undefined') {
-    const current = await getCustomers();
-    const updated = current.map((c) => (c.id === id ? { ...c, role: newRole } : c));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    const { data: sessionData } = await supabase.auth.getSession();
+    const response = await fetch('/api/admin/accounts', {
+      method: 'PATCH', headers: {
+        'Content-Type': 'application/json',
+        ...(sessionData.session?.access_token
+          ? { Authorization: `Bearer ${sessionData.session.access_token}` }
+          : {}),
+      },
+      body: JSON.stringify({ id, role: newRole }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not update account role.');
+    return true;
   }
 
   return true;

@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/banners/layout,_N_T_/admin/banners/page,_N_T_/admin/banners"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/26383daa9866b71e0418a70f5bf3fffc7f5b02090355d11afb1e05a5708c3094/$/admin/banners",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/banners/page"
+    },
+    "isFallback": false
+  }
+}

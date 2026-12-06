@@ -7,6 +7,7 @@ import { getCustomers, updateCustomerRole } from '@/lib/services/customers-servi
 import { getStores } from '@/lib/services/stores-service';
 import { getEmployees, createEmployee, deleteEmployee } from '@/lib/services/employees-service';
 import { useAuth } from '@/lib/auth-context';
+import { supabase } from '@/lib/supabase/client';
 import { ShieldCheck, ShieldAlert, UserCheck, AlertTriangle, RefreshCw, Loader2, PlusCircle, Trash2, Building2 } from 'lucide-react';
 
 export default function SuperAdminUsersPage() {
@@ -23,6 +24,7 @@ export default function SuperAdminUsersPage() {
   const [empPhone, setEmpPhone] = useState('');
   const [empPassword, setEmpPassword] = useState('');
   const [empRole, setEmpRole] = useState<'owner' | 'staff'>('owner');
+  const [accountKind, setAccountKind] = useState<'employee' | 'customer'>('employee');
   const [creatingEmp, setCreatingEmp] = useState(false);
 
   const loadData = async () => {
@@ -59,6 +61,7 @@ export default function SuperAdminUsersPage() {
       setTimeout(() => setMsg(null), 3000);
     } catch (err) {
       console.error('Update role error:', err);
+      setMsg(err instanceof Error ? err.message : 'Could not update account role.');
     } finally {
       setUpdatingUserId(null);
     }
@@ -66,16 +69,34 @@ export default function SuperAdminUsersPage() {
 
   const handleCreateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!empShopId || !empName.trim() || !empPhone.trim()) return;
+    if ((accountKind === 'employee' && !empShopId) || !empName.trim() || !empPhone.trim() || empPassword.length < 6) return;
     setCreatingEmp(true);
     try {
-      const { employee } = await createEmployee({
+      if (accountKind === 'customer') {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const response = await fetch('/api/admin/accounts', {
+          method: 'POST', headers: {
+            'Content-Type': 'application/json',
+            ...(sessionData.session?.access_token ? { Authorization: `Bearer ${sessionData.session.access_token}` } : {}),
+          },
+          body: JSON.stringify({ kind: 'customer', fullName: empName.trim(), phone: empPhone.trim(), password: empPassword }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Could not create customer account.');
+        setEmpName(''); setEmpPhone(''); setEmpPassword('');
+        setMsg(`Created customer account for "${result.customer.full_name}".`);
+        await loadData();
+        setTimeout(() => setMsg(null), 3500);
+        return;
+      }
+      const { employee, error } = await createEmployee({
         shopId: empShopId,
         fullName: empName.trim(),
         phone: empPhone.trim(),
         password: empPassword.trim(),
         role: empRole,
       });
+      if (error) throw new Error(error);
       if (employee) {
         setEmployees((prev) => [employee, ...prev]);
         setEmpName('');
@@ -84,13 +105,16 @@ export default function SuperAdminUsersPage() {
         setMsg(`ສ້າງບັນຊີ ${empRole === 'owner' ? 'ເຈົ້າຂອງຮ້ານ' : 'ພະນັກງານ'} "${employee.fullName}" ສຳເລັດ!`);
         setTimeout(() => setMsg(null), 3500);
       }
+    } catch (error: any) {
+      setMsg(error.message || 'Could not create account.');
     } finally {
       setCreatingEmp(false);
     }
   };
 
   const handleDeleteEmployee = async (id: string) => {
-    await deleteEmployee(id);
+    const { error } = await deleteEmployee(id);
+    if (error) { setMsg(error); return; }
     setEmployees((prev) => prev.filter((e) => e.id !== id));
   };
 
@@ -154,6 +178,15 @@ export default function SuperAdminUsersPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <select
+            value={accountKind}
+            onChange={(e) => setAccountKind(e.target.value as 'employee' | 'customer')}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50"
+          >
+            <option value="employee">Employee account</option>
+            <option value="customer">Customer account</option>
+          </select>
+          {accountKind === 'employee' && (
+          <select
             value={empShopId}
             onChange={(e) => setEmpShopId(e.target.value)}
             required
@@ -166,6 +199,7 @@ export default function SuperAdminUsersPage() {
               </option>
             ))}
           </select>
+          )}
 
           <input
             type="text"
@@ -188,20 +222,21 @@ export default function SuperAdminUsersPage() {
           <input
             type="password"
             required
+            minLength={6}
             placeholder="ລະຫັດຜ່ານ (Password)"
             value={empPassword}
             onChange={(e) => setEmpPassword(e.target.value)}
             className="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:border-brand-blue focus:outline-none"
           />
 
-          <select
+          {accountKind === 'employee' && <select
             value={empRole}
             onChange={(e) => setEmpRole(e.target.value as 'owner' | 'staff')}
             className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:border-brand-blue focus:outline-none bg-slate-50"
           >
             <option value="owner">ເຈົ້າຂອງຮ້ານ (Owner)</option>
             <option value="staff">ພະນັກງານ (Staff)</option>
-          </select>
+          </select>}
         </div>
 
         <button
@@ -210,7 +245,7 @@ export default function SuperAdminUsersPage() {
           className="inline-flex items-center gap-1.5 bg-brand-blue hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition disabled:opacity-50"
         >
           {creatingEmp ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlusCircle className="w-4 h-4" />}
-          <span>ສ້າງບັນຊີພະນັກງານ</span>
+          <span>{accountKind === 'customer' ? 'Create customer account' : 'Create employee account'}</span>
         </button>
 
         {employees.length > 0 && (
@@ -270,7 +305,9 @@ export default function SuperAdminUsersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
-                {users.map((u) => {
+                {users.length === 0 ? (
+                  <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-500">No real accounts found in Supabase yet.</td></tr>
+                ) : users.map((u) => {
                   const isUpdating = updatingUserId === u.id;
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/70 transition">
@@ -299,36 +336,36 @@ export default function SuperAdminUsersPage() {
                       <td className="py-3 px-4 text-right space-x-1.5">
                         <button
                           onClick={() => handleRoleChange(u.id, 'customer')}
-                          disabled={u.role === 'customer' || isUpdating}
+                          disabled={u.roleEditable === false || u.role === 'customer' || isUpdating}
                           className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
-                            u.role === 'customer' ? 'opacity-30 cursor-not-allowed bg-slate-100' : 'hover:bg-blue-50 text-slate-700 border-slate-200'
+                            u.roleEditable === false || u.role === 'customer' ? 'opacity-30 cursor-not-allowed bg-slate-100' : 'hover:bg-blue-50 text-slate-700 border-slate-200'
                           }`}
                         >
                           Customer
                         </button>
                         <button
                           onClick={() => handleRoleChange(u.id, 'graphic')}
-                          disabled={u.role === 'graphic' || isUpdating}
+                          disabled={u.roleEditable === false || u.role === 'graphic' || isUpdating}
                           className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
-                            u.role === 'graphic' ? 'opacity-30 cursor-not-allowed bg-slate-100' : 'hover:bg-purple-50 text-purple-800 border-purple-200'
+                            u.roleEditable === false || u.role === 'graphic' ? 'opacity-30 cursor-not-allowed bg-slate-100' : 'hover:bg-purple-50 text-purple-800 border-purple-200'
                           }`}
                         >
                           Graphic
                         </button>
                         <button
                           onClick={() => handleRoleChange(u.id, 'admin')}
-                          disabled={u.role === 'admin' || isUpdating}
+                          disabled={u.roleEditable === false || u.role === 'admin' || isUpdating}
                           className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
-                            u.role === 'admin' ? 'opacity-30 cursor-not-allowed bg-slate-100' : 'hover:bg-amber-50 text-amber-800 border-amber-200'
+                            u.roleEditable === false || u.role === 'admin' ? 'opacity-30 cursor-not-allowed bg-slate-100' : 'hover:bg-amber-50 text-amber-800 border-amber-200'
                           }`}
                         >
                           Admin
                         </button>
                         <button
                           onClick={() => handleRoleChange(u.id, 'superadmin')}
-                          disabled={u.role === 'superadmin' || isUpdating}
+                          disabled={u.roleEditable === false || u.role === 'superadmin' || isUpdating}
                           className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
-                            u.role === 'superadmin' ? 'opacity-30 cursor-not-allowed bg-slate-100' : 'hover:bg-rose-50 text-rose-700 border-rose-200'
+                            u.roleEditable === false || u.role === 'superadmin' ? 'opacity-30 cursor-not-allowed bg-slate-100' : 'hover:bg-rose-50 text-rose-700 border-rose-200'
                           }`}
                         >
                           Superadmin

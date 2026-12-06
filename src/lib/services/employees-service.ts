@@ -3,16 +3,22 @@ import { supabase, isSupabaseConfigured } from '../supabase/client';
 
 const STORAGE_KEY = 'nd_employees_data';
 
+async function adminHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+}
+
 export async function getEmployees(shopId?: string): Promise<Employee[]> {
   if (isSupabaseConfigured()) {
     try {
-      let query = supabase.from('employees').select('*').order('created_at', { ascending: false });
-      if (shopId) query = query.eq('shop_id', shopId);
-      const { data, error } = await query;
-      if (!error && data) {
+      const response = await fetch('/api/admin/accounts', { cache: 'no-store', headers: await adminHeaders() });
+      const result = await response.json();
+      if (response.ok && Array.isArray(result.employees)) {
+        const data = result.employees.filter((row: any) => !shopId || row.store_id === shopId || row.shop_id === shopId);
         return data.map((row: any) => ({
           id: row.id,
-          shopId: row.shop_id,
+          authUserId: row.auth_user_id || undefined,
+          shopId: row.store_id || row.shop_id,
           fullName: row.full_name,
           phone: row.phone,
           email: row.email,
@@ -21,12 +27,13 @@ export async function getEmployees(shopId?: string): Promise<Employee[]> {
           createdAt: row.created_at,
         }));
       }
+      console.error('Error loading employees from Supabase:', result.error);
     } catch (e) {
       console.error('Error loading employees from Supabase:', e);
     }
   }
 
-  if (typeof window !== 'undefined') {
+  if (!isSupabaseConfigured() && typeof window !== 'undefined') {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       try {
@@ -47,65 +54,33 @@ export async function createEmployee(input: {
   password?: string;
   role: 'owner' | 'staff';
 }): Promise<{ employee: Employee | null; error: string | null }> {
-  const newEmp: Employee = {
-    id: `emp-${Date.now()}`,
-    shopId: input.shopId,
-    fullName: input.fullName,
-    phone: input.phone,
-    role: input.role,
-    isActive: true,
-    createdAt: new Date().toISOString(),
+  if (!isSupabaseConfigured()) return { employee: null, error: 'Supabase is not configured.' };
+  const response = await fetch('/api/admin/accounts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...await adminHeaders() },
+    body: JSON.stringify({ ...input, kind: 'employee' }),
+  });
+  const result = await response.json();
+  if (!response.ok) return { employee: null, error: result.error || 'Could not create employee account.' };
+  const row = result.employee;
+  return {
+    employee: {
+      id: row.id,
+      authUserId: row.auth_user_id || undefined,
+      shopId: row.store_id,
+      fullName: row.full_name,
+      phone: row.phone,
+      email: row.email,
+      role: row.role,
+      isActive: row.is_active,
+      createdAt: row.created_at,
+    },
+    error: null,
   };
-
-  if (isSupabaseConfigured()) {
-    try {
-      const { data, error } = await supabase
-        .from('employees')
-        .insert({
-          shop_id: input.shopId,
-          full_name: input.fullName,
-          phone: input.phone,
-          role: input.role,
-          is_active: true,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        console.error('Supabase createEmployee error:', error);
-      } else if (data) {
-        newEmp.id = data.id;
-      }
-    } catch (e: any) {
-      console.error('createEmployee exception:', e);
-    }
-  }
-
-  if (typeof window !== 'undefined') {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const current: Employee[] = raw ? JSON.parse(raw) : [];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([newEmp, ...current]));
-  }
-
-  return { employee: newEmp, error: null };
 }
 
-export async function deleteEmployee(id: string): Promise<void> {
-  if (isSupabaseConfigured()) {
-    try {
-      await supabase.from('employees').delete().eq('id', id);
-    } catch {
-      // ignore
-    }
-  }
-  if (typeof window !== 'undefined') {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const current: Employee[] = JSON.parse(raw);
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(current.filter((e) => e.id !== id))
-      );
-    }
-  }
+export async function deleteEmployee(id: string): Promise<{ error: string | null }> {
+  const response = await fetch(`/api/admin/accounts?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers: await adminHeaders() });
+  const result = await response.json();
+  return { error: response.ok ? null : result.error || 'Could not delete employee.' };
 }

@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/facebook/layout,_N_T_/admin/facebook/page,_N_T_/admin/facebook"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/58ed984506c11d4dad93134b19bed873d0c532a4d8d40c8ba5f24ec87ff6d13a/$/admin/facebook",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/facebook/page"
+    },
+    "isFallback": false
+  }
+}

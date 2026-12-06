@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/fabrics/layout,_N_T_/admin/fabrics/page,_N_T_/admin/fabrics"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/ca9f6976b5c85b0ad3bbf078075837a453cfae320c5d7e18d3954ef03e6c0ab6/$/admin/fabrics",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/fabrics/page"
+    },
+    "isFallback": false
+  }
+}

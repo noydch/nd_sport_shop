@@ -11,7 +11,7 @@ import { getFabrics } from '@/lib/services/fabrics-service';
 import { FabricItem } from '@/data/fabrics';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { TRANSLATIONS } from '@/i18n/translations';
-import { ArrowRight, Layers, Sparkles, MessageCircle, Eye, ShieldCheck, Search } from 'lucide-react';
+import { ArrowRight, Layers, Sparkles, Eye, ShieldCheck, Search } from 'lucide-react';
 
 const WhatsAppIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -172,7 +172,7 @@ export default function HomePage() {
             rel="noopener noreferrer"
             className="relative z-10 bg-brand-lightBlue hover:bg-blue-600 text-white px-7 py-3.5 rounded-xl font-bold text-sm shadow-md transition shrink-0 flex items-center gap-2"
           >
-            <MessageCircle className="w-5 h-5 fill-current" />
+            <WhatsAppIcon className="w-5 h-5 fill-current" />
             <span>{t.catalog.customBannerBtn[language]}</span>
           </a>
         </div>

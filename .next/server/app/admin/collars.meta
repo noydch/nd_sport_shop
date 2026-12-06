@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/collars/layout,_N_T_/admin/collars/page,_N_T_/admin/collars"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/12df82d6ab14c21e6e38931c5033b72877f656198ec9fd6a21f684c5989dc5d9/$/admin/collars",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/collars/page"
+    },
+    "isFallback": false
+  }
+}

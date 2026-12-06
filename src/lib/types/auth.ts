@@ -20,4 +20,5 @@ export interface Customer {
   lastOrderDate: string;
   role: UserRole;
   storeId?: string;
+  roleEditable?: boolean;
 }

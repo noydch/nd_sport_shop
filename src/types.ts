@@ -188,6 +188,7 @@ export interface CollarType {
 
 export interface Employee {
   id: string;
+  authUserId?: string;
   shopId?: string; // null for superadmin
   fullName: string;
   phone?: string;
