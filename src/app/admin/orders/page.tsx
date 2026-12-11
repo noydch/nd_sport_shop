@@ -871,8 +871,8 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                               onClick={async () => {
                                 const nextStatus: OrderStatus =
                                   ord.status === 'pending'
-                                    ? 'producing'
-                                    : ord.status === 'producing'
+                                    ? 'in_production'
+                                    : ord.status === 'in_production'
                                     ? 'completed'
                                     : 'delivered';
                                 await updateOrder(ord.id, { status: nextStatus });
