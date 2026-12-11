@@ -3,7 +3,16 @@
 import React, { useState, useEffect } from 'react';
 import { Order, OrderStatus, PaymentStatus, Product, OrderSizeItem, Promotion } from '@/types';
 import { getOrders, createOrder, updateOrder, deleteOrder } from '@/lib/services/orders-service';
-import { getProducts } from '@/lib/services/products-service';
+import { getProducts, createProduct } from '@/lib/services/products-service';
+import { getCollars } from '@/lib/services/collars-service';
+import { getFabrics } from '@/lib/services/fabrics-service';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { getPromotions, calculateBonusShirts } from '@/lib/services/promotions-service';
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
 import { MultiImageDropzone } from '@/components/admin/MultiImageDropzone';
@@ -43,6 +52,24 @@ export default function AdminOrdersPage() {
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [productMode, setProductMode] = useState<'existing' | 'new'>('existing');
+  const [productSearch, setProductSearch] = useState('');
+  const [newProductCode, setNewProductCode] = useState('');
+  const [newProductImage, setNewProductImage] = useState('');
+  const [uploadingNewProduct, setUploadingNewProduct] = useState(false);
+  const [freeSizes, setFreeSizes] = useState<Record<string, number>>({
+    S: 0,
+    M: 0,
+    L: 0,
+    XL: 0,
+    '2XL': 0,
+    '3XL': 0,
+    '4XL': 0,
+    '5XL': 0,
+    '++': 0,
+  });
+  const [collarList, setCollarList] = useState<{ id: string; name: string }[]>([]);
+  const [fabricList, setFabricList] = useState<{ id: string; name: string }[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -137,6 +164,12 @@ export default function AdminOrdersPage() {
 
   useEffect(() => {
     loadData();
+    getCollars().then((list) =>
+      setCollarList(list.filter((c) => c.isActive).map((c) => ({ id: c.id, name: c.name })))
+    );
+    getFabrics().then((list) =>
+      setFabricList(list.map((f: any) => ({ id: f.id, name: f.nameLao || f.nameThai || f.name })))
+    );
   }, []);
 
   // Compute total quantity and total amount dynamically
@@ -259,10 +292,14 @@ export default function AdminOrdersPage() {
       deliveryDate: '',
       status: 'pending',
       notes: '',
-      images: defaultProduct?.imageMockup ? [defaultProduct.imageMockup] : [],
+      images: [],
       promotionId: defaultPromo?.id || '',
       promotionName: defaultPromo?.name || '',
     });
+    setProductMode('existing');
+    setNewProductCode('');
+    setNewProductImage('');
+    setFreeSizes({ S: 0, M: 0, L: 0, XL: 0, '2XL': 0, '3XL': 0, '4XL': 0, '5XL': 0, '++': 0 });
 
     setIsModalOpen(true);
   };
@@ -351,11 +388,53 @@ export default function AdminOrdersPage() {
         productionDate: formData.productionDate,
         deliveryDate: formData.deliveryDate,
         status: formData.status,
-        notes: formData.notes,
+        notes: [
+          formData.notes,
+          Object.entries(freeSizes)
+            .filter(([, q]) => q > 0)
+            .map(([sz, q]) => `${sz}: ${q}`)
+            .join(', ')
+            ? `ໄຊສ໌ໂຕແຖມ: ${Object.entries(freeSizes)
+                .filter(([, q]) => q > 0)
+                .map(([sz, q]) => `${sz}: ${q}`)
+                .join(', ')}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' | '),
         images: formData.images,
         promotionId: formData.promotionId,
         promotionName: formData.promotionName,
       };
+
+      if (!editingOrder && productMode === 'new' && newProductCode.trim()) {
+        const createdProd = await createProduct({
+          code: newProductCode.trim(),
+          nameLao: newProductCode.trim(),
+          nameThai: newProductCode.trim(),
+          category: 'team',
+          categoryLabelLao: 'ເສື້ອທີມງານ',
+          categoryLabelThai: 'เสื้อทีมงาน',
+          price: Number(formData.unitPrice) || 0,
+          priceLabel: '',
+          descriptionLao: '',
+          descriptionThai: '',
+          features: [],
+          imageMockup: newProductImage || '',
+          imageFront: newProductImage || '',
+          imageBack: newProductImage || '',
+          collarType: formData.collarType,
+          sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '++'],
+          inStock: true,
+          featured: true,
+          themeColor: '#0B3B95',
+        });
+        if (createdProd) {
+          payload.productId = createdProd.id;
+          payload.productCode = createdProd.code;
+          payload.productName = createdProd.nameLao;
+        }
+      }
 
       if (editingOrder) {
         await updateOrder(editingOrder.id, payload);
@@ -784,7 +863,27 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
 
                       {/* Status */}
                       <td className="py-3 px-4 whitespace-nowrap">
-                        {getStatusBadge(ord.status)}
+                        <div className="flex flex-col items-start gap-1">
+                          {getStatusBadge(ord.status)}
+                          {ord.status !== 'delivered' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextStatus: OrderStatus =
+                                  ord.status === 'pending'
+                                    ? 'producing'
+                                    : ord.status === 'producing'
+                                    ? 'completed'
+                                    : 'delivered';
+                                await updateOrder(ord.id, { status: nextStatus });
+                                await loadData();
+                              }}
+                              className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition"
+                            >
+                              ອັບເດດສະຖານະ
+                            </button>
+                          )}
+                        </div>
                       </td>
 
                       {/* Actions */}
@@ -930,39 +1029,158 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">ເລືອກແບບເສື້ອ (Product):</label>
-                    <select
-                      value={formData.productId}
-                      onChange={(e) => handleProductSelect(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white font-medium"
-                    >
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          [{p.code}] {p.nameLao}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="font-bold text-slate-700">ແບບເສື້ອ (Product):</label>
+                      {!editingOrder && (
+                        <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setProductMode('existing')}
+                            className={`px-2 py-0.5 rounded-md transition ${
+                              productMode === 'existing' ? 'bg-white text-brand-blue shadow-xs' : 'text-slate-500'
+                            }`}
+                          >
+                            ເລືອກທີ່ມີຢູ່
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setProductMode('new')}
+                            className={`px-2 py-0.5 rounded-md transition ${
+                              productMode === 'new' ? 'bg-brand-blue text-white shadow-xs' : 'text-slate-500'
+                            }`}
+                          >
+                            + ສ້າງເສື້ອໃໝ່
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {productMode === 'existing' ? (
+                      <div className="space-y-1.5">
+                        <input
+                          type="text"
+                          placeholder="🔍 ຄົ້ນຫາລະຫັດເສື້ອ..."
+                          value={productSearch}
+                          onChange={(e) => setProductSearch(e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 focus:border-brand-blue focus:outline-none bg-slate-50 text-xs"
+                        />
+                        <Select
+                          value={formData.productId}
+                          onValueChange={(val) => handleProductSelect(val)}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="-- ເລືອກແບບເສື້ອ --" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {products
+                              .filter((p) =>
+                                !productSearch.trim() ||
+                                p.code.toLowerCase().includes(productSearch.trim().toLowerCase()) ||
+                                p.nameLao?.toLowerCase().includes(productSearch.trim().toLowerCase())
+                              )
+                              .map((p) => (
+                                <SelectItem key={p.id} value={p.id}>
+                                  [{p.code}] {p.nameLao}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <input
+                          type="text"
+                          required
+                          placeholder="ລະຫັດເສື້ອໃໝ່ (ເຊັ່ນ: N26-12-099)"
+                          value={newProductCode}
+                          onChange={(e) => setNewProductCode(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-brand-blue focus:outline-none bg-white font-mono font-bold text-xs"
+                        />
+                        <div className="flex items-center gap-2">
+                          {newProductImage && (
+                            <img
+                              src={newProductImage}
+                              alt="Preview"
+                              className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                            />
+                          )}
+                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-brand-blue text-[10px] font-bold cursor-pointer transition">
+                            <span>{uploadingNewProduct ? 'ກຳລັງອັບໂຫຼດ...' : newProductImage ? '✓ ປ່ຽນຮູບເສື້ອ' : '+ ອັບໂຫຼດຮູບເສື້ອ (ດຶງລະຫັດອັດຕະໂນມັດ)'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setUploadingNewProduct(true);
+                                try {
+                                  const fd = new FormData();
+                                  fd.append('file', file);
+                                  const res = await fetch('/api/upload', { method: 'POST', body: fd });
+                                  const data = await res.json();
+                                  if (data.url) {
+                                    setNewProductImage(data.url);
+                                    const rawName = file.name.replace(/\.[^.]+$/, '');
+                                    if (rawName && !newProductCode.trim()) {
+                                      setNewProductCode(rawName);
+                                    }
+                                    setFormData((prev) => ({
+                                      ...prev,
+                                      images: [...(prev.images || []), data.url],
+                                    }));
+                                  }
+                                } finally {
+                                  setUploadingNewProduct(false);
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="font-bold text-slate-700 block mb-1">ຄໍເສື້ອ (Collar):</label>
-                    <select
+                    <Select
                       value={formData.collarType}
-                      onChange={(e) => setFormData({ ...formData, collarType: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white"
+                      onValueChange={(val) => setFormData({ ...formData, collarType: val })}
                     >
-                      <option value="ຄໍວີ">ຄໍວີ</option>
-                      <option value="ຄໍມົນ">ຄໍມົນ</option>
-                    </select>
+                      <SelectTrigger>
+                        <SelectValue placeholder="-- ເລືອກຄໍເສື້ອ --" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {collarList.length > 0 ? (
+                          collarList.map((c) => (
+                            <SelectItem key={c.id} value={c.name}>
+                              {c.name}
+                            </SelectItem>
+                          ))
+                        ) : (
+                          <>
+                            <SelectItem value="ຄໍວີ">ຄໍວີ</SelectItem>
+                            <SelectItem value="ຄໍມົນ">ຄໍມົນ</SelectItem>
+                          </>
+                        )}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div>
                     <label className="font-bold text-slate-700 block mb-1">ເນື້ອຜ້າ (Fabric Type):</label>
-                    <input
-                      type="text"
-                      placeholder="ຜ້າເມັດສາລີ, ຜ້າໄມໂຄຣ..."
+                    <Select
                       value={formData.fabricType}
-                      onChange={(e) => setFormData({ ...formData, fabricType: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white"
-                    />
+                      onValueChange={(val) => setFormData({ ...formData, fabricType: val })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="-- ເລືອກເນື້ອຜ້າ --" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {fabricList.map((f) => (
+                          <SelectItem key={f.id} value={f.name}>
+                            {f.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
 
@@ -1054,6 +1272,33 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                           />
                           <span className="text-xs font-bold text-slate-600">ໂຕ</span>
                         </div>
+                      </div>
+                    </div>
+
+                    {/* Free Shirt Sizes Grid */}
+                    <div className="mt-3 pt-3 border-t border-amber-200/70">
+                      <span className="font-bold text-[11px] text-amber-900 block mb-1.5">
+                        ລະບຸໄຊສ໌ຂອງໂຕແຖມ (Free Shirt Sizes):
+                      </span>
+                      <div className="grid grid-cols-5 sm:grid-cols-9 gap-1.5">
+                        {(['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '++'] as const).map((sz) => (
+                          <div key={sz} className="bg-white p-1.5 rounded-lg border border-amber-200 text-center">
+                            <span className="text-[10px] font-black text-amber-800 block mb-0.5">{sz}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder="0"
+                              value={freeSizes[sz] > 0 ? freeSizes[sz] : ''}
+                              onChange={(e) =>
+                                setFreeSizes((prev) => ({
+                                  ...prev,
+                                  [sz]: Math.max(0, Number(e.target.value) || 0),
+                                }))
+                              }
+                              className="w-full text-center py-0.5 rounded border border-amber-100 text-xs font-bold focus:outline-none focus:border-amber-500"
+                            />
+                          </div>
+                        ))}
                       </div>
                     </div>
 
@@ -1249,6 +1494,20 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                   className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold"
                 >
                   ຍົກເລີກ
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      status: 'pending',
+                      notes: prev.notes.includes('[ສະບັບຮ່າງ]') ? prev.notes : `[ສະບັບຮ່າງ] ${prev.notes}`.trim(),
+                    }))
+                  }
+                  className="px-4 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold transition text-xs"
+                >
+                  ບັນທຶກສະບັບຮ່າງ (Draft)
                 </button>
                 <button
                   type="submit"

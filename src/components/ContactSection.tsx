@@ -2,6 +2,13 @@
 
 import React, { useState } from 'react';
 import { Phone, MessageCircle, Clock } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 const FacebookIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -231,31 +238,39 @@ export const ContactSection: React.FC = () => {
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     ປະເພດເສື້ອ:
                   </label>
-                  <select
+                  <Select
                     value={formData.teamType}
-                    onChange={(e) => setFormData({ ...formData, teamType: e.target.value })}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-brand-blue bg-slate-50 focus:bg-white transition"
+                    onValueChange={(val) => setFormData({ ...formData, teamType: val })}
                   >
-                    <option value="ເສື້ອກິລາ (เสื้อกีฬา)">ເສື້ອກິລາ (ເສື້ອບານເຕະ/ແລ່ນ)</option>
-                    <option value="ເສື້ອທີມງານ (เสื้อทีมงาน)">ເສື້ອທີມງານ / ສາຍລົດຂຸດ-ລົດບັນທຸກ</option>
-                    <option value="ເສື້ອອົງກອນ / ເສື້ອອີເວັ້ນ">ເສື້ອອົງກອນ / ເສື້ອອີເວັ້ນ</option>
-                  </select>
+                    <SelectTrigger className="bg-slate-50">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ເສື້ອກິລາ (เสื้อกีฬา)">ເສື້ອກິລາ (ເສື້ອບານເຕະ/ແລ່ນ)</SelectItem>
+                      <SelectItem value="ເສື້ອທີມງານ (เสื้อทีมงาน)">ເສື້ອທີມງານ / ສາຍລົດຂຸດ-ລົດບັນທຸກ</SelectItem>
+                      <SelectItem value="ເສື້ອອົງກອນ / ເສື້ອອີເວັ້ນ">ເສື້ອອົງກອນ / ເສື້ອອີເວັ້ນ</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     ຈຳນວນທີ່ຕ້ອງການຜະລິດ:
                   </label>
-                  <select
+                  <Select
                     value={formData.quantity}
-                    onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-brand-blue bg-slate-50 focus:bg-white transition"
+                    onValueChange={(val) => setFormData({ ...formData, quantity: val })}
                   >
-                    <option value="1-5 ໂຕ">1 - 5 ໂຕ (ທົດລອງ)</option>
-                    <option value="10-20 ໂຕ">10 - 20 ໂຕ (ທີມຂະໜາດນ້ອຍ)</option>
-                    <option value="20-50 ໂຕ">20 - 50 ໂຕ (ທີມມາດຕະຖານ)</option>
-                    <option value="50-100+ ໂຕ">50 - 100+ ໂຕ (ລາຄາພິເສດ)</option>
-                  </select>
+                    <SelectTrigger className="bg-slate-50">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1-5 ໂຕ">1 - 5 ໂຕ (ທົດລອງ)</SelectItem>
+                      <SelectItem value="10-20 ໂຕ">10 - 20 ໂຕ (ທີມຂະໜາດນ້ອຍ)</SelectItem>
+                      <SelectItem value="20-50 ໂຕ">20 - 50 ໂຕ (ທີມມາດຕະຖານ)</SelectItem>
+                      <SelectItem value="50-100+ ໂຕ">50 - 100+ ໂຕ (ລາຄາພິເສດ)</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 

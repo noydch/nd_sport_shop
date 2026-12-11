@@ -1,6 +1,6 @@
 {
   "name": "nd-sport-shop",
-  "version": "1.0.6.1",
+  "version": "1.0.6.2",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,15 +9,16 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1",
+    "@radix-ui/react-select": "^2.4.4",
     "@supabase/ssr": "^0.5.2",
+    "@supabase/supabase-js": "^2.49.1",
     "clsx": "^2.1.1",
     "framer-motion": "^12.4.7",
     "lucide-react": "^1.16.0",
     "next": "^15.1.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "tailwind-merge": "^3.0.2"
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@types/node": "^22.13.5",

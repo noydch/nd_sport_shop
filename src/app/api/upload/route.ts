@@ -12,8 +12,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
     }
 
-    if (!file.type.startsWith('image/')) {
-      return NextResponse.json({ error: 'File must be an image' }, { status: 400 });
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    const lowerName = file.name.toLowerCase();
+    if (!allowedTypes.includes(file.type) || lowerName.endsWith('.tif') || lowerName.endsWith('.tiff')) {
+      return NextResponse.json(
+        { error: 'ຮອງຮັບສະເພາະໄຟລ໌ຮູບພາບ JPG, PNG, WebP ເທົ່ານັ້ນ (ບໍ່ຮອງຮັບ .tif/.tiff)' },
+        { status: 400 }
+      );
     }
 
     const bytes = await file.arrayBuffer();
