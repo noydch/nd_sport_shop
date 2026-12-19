@@ -873,7 +873,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                                   ord.status === 'pending'
                                     ? 'in_production'
                                     : ord.status === 'in_production'
-                                    ? 'completed'
+                                    ? 'ready'
                                     : 'delivered';
                                 await updateOrder(ord.id, { status: nextStatus });
                                 await loadData();
