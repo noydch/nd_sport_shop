@@ -57,12 +57,12 @@ async function sendMessengerReply(
 
 async function likeComment(commentId: string, pageAccessToken: string) {
   const res = await fetch(
-    `https://graph.facebook.com/v19.0/${commentId}/likes?access_token=${encodeURIComponent(pageAccessToken)}`,
+    `https://graph.facebook.com/v19.0/${commentId}/reactions?type=LOVE&access_token=${encodeURIComponent(pageAccessToken)}`,
     { method: 'POST' }
   );
   if (!res.ok) {
     const errText = await res.text();
-    console.error('Facebook Comment like error:', errText);
+    console.error('Facebook Comment reaction error:', errText);
   }
 }
 
