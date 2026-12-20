@@ -7,7 +7,6 @@ const STORAGE_KEY = 'nd_looks_data';
 
 export const getLooks = async (): Promise<ModelLook[]> => {
   const allProducts = await getProducts();
-
   if (isSupabaseConfigured()) {
     try {
       const { data, error } = await supabase
