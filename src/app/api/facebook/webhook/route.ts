@@ -61,8 +61,15 @@ async function likeComment(commentId: string, pageAccessToken: string) {
     { method: 'POST' }
   );
   if (!res.ok) {
-    const errText = await res.text();
-    console.error('Facebook Comment reaction error:', errText);
+    // Meta Graph API only supports POST /likes for Page tokens on comments
+    const fallbackRes = await fetch(
+      `https://graph.facebook.com/v19.0/${commentId}/likes?access_token=${encodeURIComponent(pageAccessToken)}`,
+      { method: 'POST' }
+    );
+    if (!fallbackRes.ok) {
+      const errText = await fallbackRes.text();
+      console.error('Facebook Comment like error:', errText);
+    }
   }
 }
 

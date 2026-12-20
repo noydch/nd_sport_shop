@@ -87,7 +87,14 @@ export const createStore = async (store: Omit<Store, 'id' | 'createdAt'>): Promi
         .single();
 
       if (data && !error) {
-        return mapFromDb(data);
+        const mapped = mapFromDb(data);
+        if (typeof window !== 'undefined') {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const current: Store[] = raw ? JSON.parse(raw) : [DEFAULT_STORE];
+          const updated = current.map((s) => (s.id === id || s.slug === mapped.slug ? mapped : s));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+        }
+        return mapped;
       }
     } catch (err) {
       console.warn('Supabase createStore failed, saving locally:', err);
@@ -140,7 +147,14 @@ export const updateStore = async (id: string, updates: Partial<Store>): Promise<
         .single();
 
       if (data && !error) {
-        return mapFromDb(data);
+        const mapped = mapFromDb(data);
+        if (typeof window !== 'undefined') {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const current: Store[] = raw ? JSON.parse(raw) : [DEFAULT_STORE];
+          const updated = current.map((s) => (s.id === id || s.slug === mapped.slug ? mapped : s));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+        }
+        return mapped;
       }
     } catch (err) {
       console.warn('Supabase updateStore failed, updating locally:', err);
