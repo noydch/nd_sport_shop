@@ -123,7 +123,9 @@ export const updateStore = async (id: string, updates: Partial<Store>): Promise<
       if (updates.fbAutoReplyEnabled !== undefined) payload.fb_auto_reply_enabled = updates.fbAutoReplyEnabled;
       if (updates.fbAutoReplyRules !== undefined) payload.fb_auto_reply_rules = updates.fbAutoReplyRules;
       if (updates.fbDefaultFallbackText !== undefined) payload.fb_default_fallback_text = updates.fbDefaultFallbackText;
+      if (updates.fbFirstMessageEnabled !== undefined) payload.fb_first_message_enabled = updates.fbFirstMessageEnabled;
       if (updates.fbQuickReplies !== undefined) payload.fb_quick_replies = updates.fbQuickReplies;
+      if (updates.fbQuickRepliesEnabled !== undefined) payload.fb_quick_replies_enabled = updates.fbQuickRepliesEnabled;
       if (updates.fbCommentAutoReplyEnabled !== undefined) payload.fb_comment_auto_reply_enabled = updates.fbCommentAutoReplyEnabled;
       if (updates.fbCommentReplyText !== undefined) payload.fb_comment_reply_text = updates.fbCommentReplyText;
       if (updates.fbCommentTemplates !== undefined) payload.fb_comment_templates = updates.fbCommentTemplates;

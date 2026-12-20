@@ -114,6 +114,8 @@ export async function POST(req: Request) {
       const pageId = entry.id;
       let accessToken = process.env.FB_PAGE_ACCESS_TOKEN || '';
       let autoReplyEnabled = true;
+      let firstMessageEnabled = true;
+      let quickRepliesEnabled = true;
       let commentAutoReplyEnabled = true;
       let commentReplyText =
         process.env.FB_COMMENT_REPLY_TEXT ||
@@ -129,7 +131,7 @@ export async function POST(req: Request) {
           const { data: store } = await supabase
             .from('stores')
             .select(
-              'fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules, fb_comment_auto_reply_enabled, fb_comment_reply_text, fb_default_fallback_text, fb_quick_replies, fb_bot_expires_at'
+              'fb_page_access_token, fb_auto_reply_enabled, fb_auto_reply_rules, fb_comment_auto_reply_enabled, fb_comment_reply_text, fb_default_fallback_text, fb_first_message_enabled, fb_quick_replies, fb_quick_replies_enabled, fb_bot_expires_at'
             )
             .eq('fb_page_id', pageId)
             .single();
@@ -142,6 +144,12 @@ export async function POST(req: Request) {
             if (store.fb_page_access_token) accessToken = store.fb_page_access_token;
             if (typeof store.fb_auto_reply_enabled === 'boolean') {
               autoReplyEnabled = store.fb_auto_reply_enabled;
+            }
+            if (typeof store.fb_first_message_enabled === 'boolean') {
+              firstMessageEnabled = store.fb_first_message_enabled;
+            }
+            if (typeof store.fb_quick_replies_enabled === 'boolean') {
+              quickRepliesEnabled = store.fb_quick_replies_enabled;
             }
             if (typeof store.fb_comment_auto_reply_enabled === 'boolean') {
               commentAutoReplyEnabled = store.fb_comment_auto_reply_enabled;
@@ -168,13 +176,13 @@ export async function POST(req: Request) {
         }
       }
 
-      if (!autoReplyEnabled || !accessToken) {
-        console.warn('[FB Webhook] Skipped reply:', { pageId, autoReplyEnabled, hasToken: Boolean(accessToken) });
+      if (!accessToken) {
+        console.warn('[FB Webhook] Skipped reply: missing accessToken for page:', pageId);
         continue;
       }
 
-      // 1. Handle Messenger DMs
-      for (const event of entry.messaging || []) {
+      // 1. Handle Messenger DMs (only if autoReplyEnabled)
+      for (const event of autoReplyEnabled ? entry.messaging || [] : []) {
         const senderId = event.sender?.id;
         const messageText = (event.message?.text || event.postback?.payload || '').trim();
         const hasAttachments =
@@ -187,6 +195,7 @@ export async function POST(req: Request) {
           ? rules.find((r) => r.keywords.some((kw: string) => lower.includes(kw.toLowerCase())))
           : undefined;
         if (!matchedRule) {
+          if (!firstMessageEnabled) continue;
           const cooldownKey = `${pageId}:${senderId}`;
           const lastSentAt = fallbackCooldownMap.get(cooldownKey) || 0;
           if (Date.now() - lastSentAt < FALLBACK_COOLDOWN_MS) {
@@ -202,7 +211,12 @@ export async function POST(req: Request) {
         await sendTypingIndicator(senderId, accessToken);
         await new Promise((resolve) => setTimeout(resolve, 1500));
 
-        await sendMessengerReply(senderId, replyText, accessToken, quickReplies);
+        await sendMessengerReply(
+          senderId,
+          replyText,
+          accessToken,
+          quickRepliesEnabled ? quickReplies : undefined
+        );
       }
 
       // 2. Handle Page Post Comments (Auto-Reply to every new comment with single configured message)

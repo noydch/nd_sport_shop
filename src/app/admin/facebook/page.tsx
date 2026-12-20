@@ -37,6 +37,8 @@ export default function AdminFacebookPage() {
   const [fbToken, setFbToken] = useState('');
   const [fbVerifyToken, setFbVerifyToken] = useState('nd_sportwear_verify_2026');
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(true);
+  const [firstMessageEnabled, setFirstMessageEnabled] = useState(true);
+  const [quickRepliesEnabled, setQuickRepliesEnabled] = useState(true);
   const [commentAutoReplyEnabled, setCommentAutoReplyEnabled] = useState(true);
   const [commentReplyText, setCommentReplyText] = useState(
     'ສະບາຍດີເຈົ້າ😊 ສົນໃຈເຮັດເສື້ອສາມາດທັກເພຈ ຫຼື ເບີ 020 58872883 ໄດ້ເລີຍເດີເຈົ້າ👕📩'
@@ -80,6 +82,8 @@ export default function AdminFacebookPage() {
       setFbToken(active.fbPageAccessToken || '');
       setFbVerifyToken(active.fbVerifyToken || 'nd_sportwear_verify_2026');
       setAutoReplyEnabled(active.fbAutoReplyEnabled ?? true);
+      setFirstMessageEnabled(active.fbFirstMessageEnabled ?? true);
+      setQuickRepliesEnabled(active.fbQuickRepliesEnabled ?? true);
       setCommentAutoReplyEnabled(active.fbCommentAutoReplyEnabled ?? true);
       if (active.fbCommentReplyText) {
         setCommentReplyText(active.fbCommentReplyText);
@@ -158,8 +162,10 @@ export default function AdminFacebookPage() {
         fbCommentAutoReplyEnabled: commentAutoReplyEnabled,
         fbCommentReplyText: commentReplyText,
         fbDefaultFallbackText: defaultFallbackText,
+        fbFirstMessageEnabled: firstMessageEnabled,
         fbCommentTemplates: commentTemplates,
         fbQuickReplies: quickReplies,
+        fbQuickRepliesEnabled: quickRepliesEnabled,
       });
       setSavedMsg('ບັນທຶກການຕັ້ງຄ່າ Facebook API & Chatbot ສຳເລັດແລ້ວ!');
       setTimeout(() => setSavedMsg(null), 3500);
@@ -456,9 +462,22 @@ export default function AdminFacebookPage() {
 
           {/* Default Fallback Greeting (when no keyword matches) */}
           <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2">
-            <label className="font-bold text-emerald-900 text-xs block">
-              ຂໍ້ຄວາມຕ້ອນຮັບເລີ່ມຕົ້ນ (Default Fallback — ເມື່ອລູກຄ້າທັກມາຄັ້ງທຳອິດ ຫຼື ບໍ່ກົງຄีย์ເວີດ):
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="font-bold text-emerald-900 text-xs block">
+                ຂໍ້ຄວາມຕ້ອນຮັບເລີ່ມຕົ້ນ (Default Fallback — ເມື່ອລູກຄ້າທັກມາຄັ້ງທຳອິດ ຫຼື ບໍ່ກົງຄีย์ເວີດ):
+              </label>
+              <label className="inline-flex items-center gap-1.5 bg-white border border-emerald-200 px-2.5 py-1 rounded-lg cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={firstMessageEnabled}
+                  onChange={(e) => setFirstMessageEnabled(e.target.checked)}
+                  className="w-3.5 h-3.5 text-emerald-600 rounded"
+                />
+                <span className="text-[11px] font-bold text-emerald-800">
+                  {firstMessageEnabled ? '🟢 ເປີດ' : '⚪ ປິດ'}
+                </span>
+              </label>
+            </div>
             <textarea
               rows={2}
               value={defaultFallbackText}
@@ -470,9 +489,22 @@ export default function AdminFacebookPage() {
 
           {/* Quick Replies Manager (Buttons above Messenger keyboard) */}
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-            <span className="font-bold text-slate-800 text-xs block">
-              ປຸ່ມກົດດ່ວນໃນ Messenger (Quick Replies — ຈະສະແດງເທິງແປ້ນພິມລູກຄ້າ, ລົບອອກໝົດໄດ້ຖ້າບໍ່ຢາກໃຫ້ສະແດງ):
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-slate-800 text-xs block">
+                ປຸ່ມກົດດ່ວນໃນ Messenger (Quick Replies — ຈະສະແດງເທິງແປ້ນພິມລູກຄ້າ):
+              </span>
+              <label className="inline-flex items-center gap-1.5 bg-white border border-slate-200 px-2.5 py-1 rounded-lg cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={quickRepliesEnabled}
+                  onChange={(e) => setQuickRepliesEnabled(e.target.checked)}
+                  className="w-3.5 h-3.5 text-brand-blue rounded"
+                />
+                <span className="text-[11px] font-bold text-slate-700">
+                  {quickRepliesEnabled ? '🟢 ເປີດ' : '⚪ ປິດ'}
+                </span>
+              </label>
+            </div>
             {quickReplies.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {quickReplies.map((q, idx) => (
