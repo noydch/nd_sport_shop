@@ -247,3 +247,62 @@ export const deleteOrder = async (id: string): Promise<boolean> => {
 
   return true;
 };
+
+export const syncLocalOrdersToSupabase = async (): Promise<{ synced: number; error?: string }> => {
+  if (!isSupabaseConfigured() || typeof window === 'undefined') {
+    return { synced: 0, error: 'Supabase not configured' };
+  }
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return { synced: 0 };
+
+  let localOrders: Order[] = [];
+  try {
+    localOrders = JSON.parse(raw);
+  } catch {
+    return { synced: 0, error: 'Invalid localStorage data' };
+  }
+
+  if (localOrders.length === 0) return { synced: 0 };
+
+  const rows = localOrders.map((o) => ({
+    order_number: o.orderNumber,
+    customer_name: o.customerName,
+    customer_facebook: o.customerFacebook || '',
+    customer_phone: o.customerPhone,
+    customer_whatsapp: o.customerWhatsApp || '',
+    customer_address: o.customerAddress || '',
+    product_id: o.productId,
+    product_code: o.productCode,
+    product_name: o.productName,
+    collar_type: o.collarType,
+    fabric_type: o.fabricType || '',
+    sizes: o.sizes || [],
+    paid_quantity: o.paidQuantity,
+    free_quantity: o.freeQuantity || 0,
+    total_quantity: o.totalQuantity,
+    custom_details: o.customDetails || '',
+    unit_price: o.unitPrice,
+    total_amount: o.totalAmount,
+    deposit_amount: o.depositAmount,
+    remaining_amount: o.remainingAmount,
+    payment_status: o.paymentStatus,
+    order_date: o.orderDate,
+    production_date: o.productionDate || null,
+    delivery_date: o.deliveryDate || null,
+    status: o.status,
+    notes: o.notes || '',
+    images: o.images || [],
+    promotion_id: o.promotionId || null,
+    promotion_name: o.promotionName || null,
+  }));
+
+  const { error } = await supabase
+    .from('orders')
+    .upsert(rows, { onConflict: 'order_number' });
+
+  if (error) {
+    return { synced: 0, error: error.message };
+  }
+
+  return { synced: rows.length };
+};

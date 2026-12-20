@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Order, OrderStatus, PaymentStatus, Product, OrderSizeItem, Promotion } from '@/types';
-import { getOrders, createOrder, updateOrder, deleteOrder } from '@/lib/services/orders-service';
+import { getOrders, createOrder, updateOrder, deleteOrder, syncLocalOrdersToSupabase } from '@/lib/services/orders-service';
 import { getProducts, createProduct } from '@/lib/services/products-service';
 import { getCollars } from '@/lib/services/collars-service';
 import { getFabrics } from '@/lib/services/fabrics-service';
@@ -68,6 +68,7 @@ export default function AdminOrdersPage() {
     '5XL': 0,
     '++': 0,
   });
+  const [syncPopup, setSyncPopup] = useState<{ title: string; message: string; isError?: boolean } | null>(null);
   const [collarList, setCollarList] = useState<{ id: string; name: string }[]>([]);
   const [fabricList, setFabricList] = useState<{ id: string; name: string }[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -565,6 +566,21 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
           </button>
 
           <button
+            type="button"
+            onClick={async () => {
+              const res = await syncLocalOrdersToSupabase();
+              setSyncPopup(
+                res.error
+                  ? { title: 'Sync ບໍ່ສຳເລັດ', message: res.error, isError: true }
+                  : { title: 'Sync ສຳເລັດ!', message: `ສົ່ງຂໍ້ມູນຂຶ້ນ Supabase ສຳເລັດ ${res.synced} ລາຍການ!` }
+              );
+              await loadData();
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition"
+          >
+            <span>Sync ຂຶ້ນ Cloud</span>
+          </button>
+          <button
             onClick={openAddModal}
             className="inline-flex items-center justify-center gap-2 bg-brand-blue hover:bg-brand-lightBlue text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-sm transition shrink-0"
           >
@@ -875,7 +891,17 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                                     : ord.status === 'in_production'
                                     ? 'ready'
                                     : 'delivered';
-                                await updateOrder(ord.id, { status: nextStatus });
+                                await updateOrder(
+                                  ord.id,
+                                  nextStatus === 'delivered'
+                                    ? {
+                                        status: nextStatus,
+                                        paymentStatus: 'paid',
+                                        depositAmount: ord.totalAmount,
+                                        remainingAmount: 0,
+                                      }
+                                    : { status: nextStatus }
+                                );
                                 await loadData();
                               }}
                               className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition"
@@ -1552,6 +1578,24 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
         title={lightboxTitle}
         onClose={() => setIsLightboxOpen(false)}
       />
+      {/* Sync Result Popup */}
+      {syncPopup && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-6 text-center space-y-3">
+            <h3 className={`text-base font-black ${syncPopup.isError ? 'text-rose-600' : 'text-emerald-600'}`}>
+              {syncPopup.title}
+            </h3>
+            <p className="text-xs text-slate-600">{syncPopup.message}</p>
+            <button
+              type="button"
+              onClick={() => setSyncPopup(null)}
+              className="w-full py-2 rounded-xl bg-brand-blue hover:bg-blue-700 text-white text-xs font-bold transition"
+            >
+              ຕົກລົງ (OK)
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
