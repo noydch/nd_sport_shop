@@ -216,7 +216,11 @@ export const updateOrder = async (id: string, updates: Partial<Order>): Promise<
       if (updates.promotionId !== undefined) dbPayload.promotion_id = updates.promotionId;
       if (updates.promotionName !== undefined) dbPayload.promotion_name = updates.promotionName;
 
-      await supabase.from('orders').update(dbPayload).eq('id', id);
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+      await supabase
+        .from('orders')
+        .update(dbPayload)
+        .eq(isUuid ? 'id' : 'order_number', isUuid ? id : existing.orderNumber);
     } catch (err) {
       console.error('Error updating Supabase order', err);
     }
@@ -231,7 +235,8 @@ export const updateOrder = async (id: string, updates: Partial<Order>): Promise<
 };
 
 export const deleteOrder = async (id: string): Promise<boolean> => {
-  if (isSupabaseConfigured()) {
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  if (isSupabaseConfigured() && isUuid) {
     try {
       await supabase.from('orders').delete().eq('id', id);
     } catch (err) {
