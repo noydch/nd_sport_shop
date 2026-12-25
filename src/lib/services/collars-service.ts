@@ -52,6 +52,7 @@ export async function getCollars(shopId?: string): Promise<CollarType[]> {
           shopId: row.shop_id,
           name: row.name,
           extraPrice: Number(row.extra_price || 0),
+          costPrice: Number(row.cost_price || 0),
           description: row.description,
           isActive: row.is_active ?? true,
           createdAt: row.created_at,
@@ -81,21 +82,56 @@ export async function addCollar(collar: Omit<CollarType, 'id'>): Promise<CollarT
   const current = await getCollars();
   await saveCollars([...current, newCollar]);
 
-  if (isSupabaseConfigured() && collar.shopId) {
+  if (isSupabaseConfigured()) {
     try {
-      await supabase.from('collar_types').insert({
-        shop_id: collar.shopId,
+      const payload: Record<string, any> = {
+        id: newCollar.id,
         name: collar.name,
         extra_price: collar.extraPrice || 0,
+        cost_price: collar.costPrice || 0,
         description: collar.description || '',
         is_active: collar.isActive,
-      });
+      };
+      if (collar.shopId) payload.shop_id = collar.shopId;
+      await supabase.from('collar_types').insert(payload);
     } catch (e) {
       console.error('Error inserting collar_type:', e);
     }
   }
 
   return newCollar;
+}
+
+export async function updateCollar(
+  id: string,
+  updates: Partial<Omit<CollarType, 'id'>>
+): Promise<CollarType | null> {
+  const current = await getCollars();
+  let updatedItem: CollarType | null = null;
+  const next = current.map((c) => {
+    if (c.id === id) {
+      updatedItem = { ...c, ...updates };
+      return updatedItem;
+    }
+    return c;
+  });
+  await saveCollars(next);
+
+  if (isSupabaseConfigured()) {
+    try {
+      const payload: Record<string, any> = {};
+      if (updates.name !== undefined) payload.name = updates.name;
+      if (updates.extraPrice !== undefined) payload.extra_price = updates.extraPrice;
+      if (updates.costPrice !== undefined) payload.cost_price = updates.costPrice;
+      if (updates.description !== undefined) payload.description = updates.description;
+      if (updates.isActive !== undefined) payload.is_active = updates.isActive;
+      await supabase.from('collar_types').update(payload).eq('id', id);
+    } catch {
+      // ignore if local-only id
+    }
+  }
+
+  return updatedItem;
 }
 
 export async function deleteCollar(id: string): Promise<void> {

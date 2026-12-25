@@ -16,7 +16,7 @@ const mapRowToProduct = (item: any): Product => {
     categoryLabelLao: item.category_label_lao || (item.category === 'sports' ? 'ເສື້ອກິລາ' : 'ເສື້ອທີມງານ'),
     categoryLabelThai: item.category_label_thai || (item.category === 'sports' ? 'เสื้อกีฬา' : 'เสื้อทีมงาน'),
     price: Number(item.price) || 150000,
-    priceLabel: item.price_label || `${Number(item.price || 150000).toLocaleString()} ກີບ`,
+    priceLabel: item.price_label || `${Number(item.price || 150000).toLocaleString('en-US')} ກີບ`,
     descriptionLao: item.description_lao || '',
     descriptionThai: item.description_thai || '',
     features: Array.isArray(item.features) ? item.features : [],
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
       category_label_lao: body.categoryLabelLao || (body.category === 'team' ? 'ເສື້ອທີມງານ' : 'ເສື້ອກິລາ'),
       category_label_thai: body.categoryLabelThai || (body.category === 'team' ? 'เสื้อทีมงาน' : 'เสื้อกีฬา'),
       price,
-      price_label: body.priceLabel || `${price.toLocaleString()} ກີບ`,
+      price_label: body.priceLabel || `${price.toLocaleString('en-US')} ກີບ`,
       description_lao: body.descriptionLao || '',
       description_thai: body.descriptionThai || '',
       features: Array.isArray(body.features) ? body.features : ['ເນື້ອຜ້າ Micro Polyester 100%'],
@@ -139,7 +139,7 @@ export async function PUT(req: NextRequest) {
     if (updates.categoryLabelThai) dbPayload.category_label_thai = updates.categoryLabelThai;
     if (updates.price !== undefined) {
       dbPayload.price = Number(updates.price);
-      dbPayload.price_label = `${Number(updates.price).toLocaleString()} ກີບ`;
+      dbPayload.price_label = `${Number(updates.price).toLocaleString('en-US')} ກີບ`;
     }
     if (updates.priceLabel) dbPayload.price_label = updates.priceLabel;
     if (updates.descriptionLao !== undefined) dbPayload.description_lao = updates.descriptionLao;

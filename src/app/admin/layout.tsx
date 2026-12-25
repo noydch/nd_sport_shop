@@ -16,7 +16,8 @@ import {
   Sparkles,
   Gift,
   Store,
-  Bot
+  Bot,
+  BarChart3
 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -70,6 +71,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     ...(isAdminOrSuper
       ? [
           { href: '/admin/orders', label: 'ຈັດການອໍເດີ (Orders)', icon: ShoppingBag },
+          { href: '/admin/finance', label: 'ສະຫຼຸບລາຍຮັບ-ລາຍຈ່າຍ (Finance)', icon: BarChart3 },
           { href: '/admin/promotions', label: 'ຈັດການໂປຣໂມຊັ່ນ (Promotions)', icon: Gift },
         ]
       : []),

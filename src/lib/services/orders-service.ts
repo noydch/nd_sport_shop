@@ -32,6 +32,9 @@ export const getOrders = async (): Promise<Order[]> => {
           totalQuantity: Number(item.total_quantity || (Number(item.paid_quantity || 0) + Number(item.free_quantity || 0)) || 1),
           customDetails: item.custom_details || '',
           unitPrice: Number(item.unit_price || 0),
+          costPrice: Number(item.cost_price || 0),
+          plusSizeFee: item.plus_size_fee !== undefined && item.plus_size_fee !== null ? Number(item.plus_size_fee) : 22000,
+          priceItems: Array.isArray(item.price_items) ? item.price_items : [],
           totalAmount: Number(item.total_amount || 0),
           depositAmount: Number(item.deposit_amount || 0),
           remainingAmount: Number(item.remaining_amount || 0),
@@ -53,19 +56,7 @@ export const getOrders = async (): Promise<Order[]> => {
     }
   }
 
-  // Fallback to localStorage or initial
-  if (typeof window !== 'undefined') {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        console.error(e);
-      }
-    }
-  }
-
-  return INITIAL_ORDERS;
+  return [];
 };
 
 export const getOrderById = async (id: string): Promise<Order | null> => {
@@ -75,7 +66,14 @@ export const getOrderById = async (id: string): Promise<Order | null> => {
 
 export const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt' | 'updatedAt'>): Promise<Order> => {
   const now = new Date().toISOString();
-  const id = `ord-${Date.now()}`;
+  const id =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === 'x' ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
   
   // Auto-calculate financial status
   const totalAmount = Number(orderData.totalAmount || 0);
@@ -104,7 +102,7 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt' | 'u
 
   if (isSupabaseConfigured()) {
     try {
-      await supabase.from('orders').insert({
+      const insertPayload: Record<string, any> = {
         id: newOrder.id,
         order_number: newOrder.orderNumber,
         customer_name: newOrder.customerName,
@@ -112,7 +110,7 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt' | 'u
         customer_phone: newOrder.customerPhone,
         customer_whatsapp: newOrder.customerWhatsApp,
         customer_address: newOrder.customerAddress,
-        product_id: newOrder.productId,
+        product_id: newOrder.productId || null,
         product_code: newOrder.productCode,
         product_name: newOrder.productName,
         collar_type: newOrder.collarType,
@@ -123,28 +121,46 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt' | 'u
         total_quantity: newOrder.totalQuantity,
         custom_details: newOrder.customDetails,
         unit_price: newOrder.unitPrice,
+        cost_price: newOrder.costPrice ?? 0,
+        plus_size_fee: newOrder.plusSizeFee ?? 22000,
+        price_items: newOrder.priceItems || [],
         total_amount: newOrder.totalAmount,
         deposit_amount: newOrder.depositAmount,
         remaining_amount: newOrder.remainingAmount,
         payment_status: newOrder.paymentStatus,
-        order_date: newOrder.orderDate,
-        production_date: newOrder.productionDate,
-        delivery_date: newOrder.deliveryDate,
+        order_date: newOrder.orderDate || new Date().toISOString().slice(0, 10),
+        production_date: newOrder.productionDate || null,
+        delivery_date: newOrder.deliveryDate || null,
         status: newOrder.status,
         notes: newOrder.notes,
         images: newOrder.images || [],
         promotion_id: newOrder.promotionId || null,
         promotion_name: newOrder.promotionName || null,
-      });
+      };
+
+      const { error } = await supabase.from('orders').insert(insertPayload);
+      if (error) {
+        if (
+          error.message?.includes('cost_price') ||
+          error.message?.includes('price_items') ||
+          error.message?.includes('plus_size_fee')
+        ) {
+          delete insertPayload.cost_price;
+          delete insertPayload.price_items;
+          delete insertPayload.plus_size_fee;
+          const { error: retryError } = await supabase.from('orders').insert(insertPayload);
+          if (retryError) {
+            console.error('Supabase insert order retry error:', retryError.message, retryError.details, retryError.hint);
+            throw new Error(retryError.message || 'Failed to insert order into Supabase');
+          }
+        } else {
+          console.error('Supabase insert order error:', error.message, error.code, error.details, error.hint);
+          throw new Error(error.message || 'Failed to insert order into Supabase');
+        }
+      }
     } catch (err) {
       console.error('Error inserting order into Supabase', err);
     }
-  }
-
-  if (typeof window !== 'undefined') {
-    const current = await getOrders();
-    const updated = [newOrder, ...current.filter((o) => o.id !== newOrder.id)];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
   }
 
   return newOrder;
@@ -203,6 +219,9 @@ export const updateOrder = async (id: string, updates: Partial<Order>): Promise<
       if (updates.totalQuantity !== undefined) dbPayload.total_quantity = updates.totalQuantity;
       if (updates.customDetails !== undefined) dbPayload.custom_details = updates.customDetails;
       if (updates.unitPrice !== undefined) dbPayload.unit_price = updates.unitPrice;
+      if (updates.costPrice !== undefined) dbPayload.cost_price = updates.costPrice;
+      if (updates.plusSizeFee !== undefined) dbPayload.plus_size_fee = updates.plusSizeFee;
+      if (updates.priceItems !== undefined) dbPayload.price_items = updates.priceItems;
       dbPayload.total_amount = totalAmount;
       dbPayload.deposit_amount = depositAmount;
       dbPayload.remaining_amount = remainingAmount;
@@ -226,11 +245,6 @@ export const updateOrder = async (id: string, updates: Partial<Order>): Promise<
     }
   }
 
-  if (typeof window !== 'undefined') {
-    const updatedList = currentOrders.map((o) => (o.id === id ? updatedOrder : o));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
-  }
-
   return updatedOrder;
 };
 
@@ -242,12 +256,6 @@ export const deleteOrder = async (id: string): Promise<boolean> => {
     } catch (err) {
       console.error('Error deleting Supabase order', err);
     }
-  }
-
-  if (typeof window !== 'undefined') {
-    const current = await getOrders();
-    const updated = current.filter((o) => o.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
   }
 
   return true;
@@ -287,6 +295,7 @@ export const syncLocalOrdersToSupabase = async (): Promise<{ synced: number; err
     total_quantity: o.totalQuantity,
     custom_details: o.customDetails || '',
     unit_price: o.unitPrice,
+    cost_price: o.costPrice ?? 0,
     total_amount: o.totalAmount,
     deposit_amount: o.depositAmount,
     remaining_amount: o.remainingAmount,

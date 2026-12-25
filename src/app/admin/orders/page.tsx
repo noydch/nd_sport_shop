@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Order, OrderStatus, PaymentStatus, Product, OrderSizeItem, Promotion } from '@/types';
+import { Order, OrderStatus, PaymentStatus, Product, OrderSizeItem, OrderPriceItem, Promotion } from '@/types';
 import { getOrders, createOrder, updateOrder, deleteOrder, syncLocalOrdersToSupabase } from '@/lib/services/orders-service';
 import { getProducts, createProduct } from '@/lib/services/products-service';
 import { getCollars } from '@/lib/services/collars-service';
@@ -17,6 +17,7 @@ import { getPromotions, calculateBonusShirts } from '@/lib/services/promotions-s
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
 import { MultiImageDropzone } from '@/components/admin/MultiImageDropzone';
 import { ImageLightboxModal } from '@/components/admin/ImageLightboxModal';
+import { OrderBillModal } from '@/components/admin/OrderBillModal';
 import {
   ShoppingBag,
   PlusCircle,
@@ -41,10 +42,14 @@ import {
   ImageIcon,
   Gift,
   Loader2,
-  RefreshCw
+  RefreshCw,
+  FileText
 } from 'lucide-react';
 
 const STANDARD_SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '++'];
+const PLUS_SIZES = new Set(['3XL', '4XL', '5XL', '++']);
+const getPlusSizeSurcharge = (sizes: OrderSizeItem[] = [], fee = 22000) =>
+  sizes.reduce((sum, s) => sum + (PLUS_SIZES.has(s.size) ? (Number(s.quantity) || 0) * fee : 0), 0);
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -68,8 +73,13 @@ export default function AdminOrdersPage() {
     '5XL': 0,
     '++': 0,
   });
+  const [depositMode, setDepositMode] = useState<'amount' | 'percent'>('amount');
+  const [depositPercent, setDepositPercent] = useState<number>(50);
+  const [showFinanceSummary, setShowFinanceSummary] = useState(false);
   const [syncPopup, setSyncPopup] = useState<{ title: string; message: string; isError?: boolean } | null>(null);
-  const [collarList, setCollarList] = useState<{ id: string; name: string }[]>([]);
+  const [collarList, setCollarList] = useState<{ id: string; name: string; extraPrice: number; costPrice: number }[]>([]);
+  const [styleMode, setStyleMode] = useState<'single' | 'multiple'>('single');
+  const [plusSizeFee, setPlusSizeFee] = useState<number>(22000);
   const [fabricList, setFabricList] = useState<{ id: string; name: string }[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -77,8 +87,10 @@ export default function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentStatus>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isViewOnly, setIsViewOnly] = useState(false);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [billOrder, setBillOrder] = useState<Order | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Lightbox Preview State
@@ -110,6 +122,8 @@ export default function AdminOrdersPage() {
     sizes: OrderSizeItem[];
     freeQuantity: number;
     unitPrice: number;
+    costPrice: number;
+    priceItems: OrderPriceItem[];
     totalAmount: number;
     depositAmount: number;
     orderDate: string;
@@ -138,6 +152,8 @@ export default function AdminOrdersPage() {
     ],
     freeQuantity: 0,
     unitPrice: 150000,
+    costPrice: 0,
+    priceItems: [],
     totalAmount: 3000000,
     depositAmount: 1500000,
     orderDate: new Date().toISOString().slice(0, 10),
@@ -166,7 +182,16 @@ export default function AdminOrdersPage() {
   useEffect(() => {
     loadData();
     getCollars().then((list) =>
-      setCollarList(list.filter((c) => c.isActive).map((c) => ({ id: c.id, name: c.name })))
+      setCollarList(
+        list
+          .filter((c) => c.isActive)
+          .map((c) => ({
+            id: c.id,
+            name: c.name,
+            extraPrice: Number(c.extraPrice || 0),
+            costPrice: Number(c.costPrice || 0),
+          }))
+      )
     );
     getFabrics().then((list) =>
       setFabricList(list.map((f: any) => ({ id: f.id, name: f.nameLao || f.nameThai || f.name })))
@@ -216,7 +241,10 @@ export default function AdminOrdersPage() {
 
   const handlePromotionSelect = (promoId: string) => {
     const selectedPromo = promotions.find((p) => p.id === promoId);
-    const paidQty = calculateTotalQuantity(formData.sizes);
+    const paidQty =
+      styleMode === 'multiple' && formData.priceItems?.length > 0
+        ? formData.priceItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
+        : calculateTotalQuantity(formData.sizes);
     const autoFreeQty = selectedPromo ? calculateBonusShirts(paidQty, selectedPromo) : 0;
 
     setFormData({
@@ -250,20 +278,22 @@ export default function AdminOrdersPage() {
       productName: selected.nameLao,
       collarType: selected.collarType || 'ຄໍວີ',
       unitPrice,
+      costPrice: 0,
+      priceItems: [],
       totalAmount: totalQty * unitPrice,
     });
   };
 
   const openAddModal = () => {
+    setIsViewOnly(false);
     setEditingOrder(null);
+    setStyleMode('single');
+    setPlusSizeFee(22000);
     const defaultProduct = products[0];
     const today = new Date().toISOString().slice(0, 10);
     const nextOrderNumber = `ND-26-${(orders.length + 1).toString().padStart(3, '0')}`;
 
-    const defaultSizes: OrderSizeItem[] = [
-      { size: 'M', quantity: 10 },
-      { size: 'L', quantity: 10 },
-    ];
+    const defaultSizes: OrderSizeItem[] = [];
     const totalQty = calculateTotalQuantity(defaultSizes);
     const unitPrice = defaultProduct?.price || 150000;
     const totalAmount = totalQty * unitPrice;
@@ -286,6 +316,8 @@ export default function AdminOrdersPage() {
       sizes: defaultSizes,
       freeQuantity: initialFreeQty,
       unitPrice,
+      costPrice: 0,
+      priceItems: [],
       totalAmount,
       depositAmount: Math.round(totalAmount * 0.5), // 50% default deposit
       orderDate: today,
@@ -305,8 +337,11 @@ export default function AdminOrdersPage() {
     setIsModalOpen(true);
   };
 
-  const openEditModal = (order: Order) => {
+  const openEditModal = (order: Order, viewOnly = false) => {
+    setIsViewOnly(viewOnly);
     setEditingOrder(order);
+    setStyleMode(order.priceItems && order.priceItems.length > 0 ? 'multiple' : 'single');
+    setPlusSizeFee(order.plusSizeFee ?? 22000);
     setFormData({
       orderNumber: order.orderNumber,
       customerName: order.customerName,
@@ -322,6 +357,8 @@ export default function AdminOrdersPage() {
       sizes: order.sizes || [],
       freeQuantity: order.freeQuantity || 0,
       unitPrice: order.unitPrice,
+      costPrice: order.costPrice || 0,
+      priceItems: order.priceItems || [],
       totalAmount: order.totalAmount,
       depositAmount: order.depositAmount,
       orderDate: order.orderDate,
@@ -355,10 +392,35 @@ export default function AdminOrdersPage() {
     setIsSubmitting(true);
 
     try {
-      const paidQty = calculateTotalQuantity(formData.sizes);
+      const hasPriceItems = formData.priceItems && formData.priceItems.length > 0;
+      const mergedSizesMap = new Map<string, number>();
+      if (hasPriceItems) {
+        for (const item of formData.priceItems) {
+          for (const s of item.sizes || []) {
+            if (s.quantity > 0) {
+              mergedSizesMap.set(s.size, (mergedSizesMap.get(s.size) || 0) + s.quantity);
+            }
+          }
+        }
+      }
+      const finalSizes: OrderSizeItem[] = hasPriceItems
+        ? STANDARD_SIZES.filter((sz) => mergedSizesMap.has(sz)).map((sz) => ({
+            size: sz,
+            quantity: mergedSizesMap.get(sz)!,
+          }))
+        : formData.sizes;
+      const paidQty = hasPriceItems
+        ? formData.priceItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
+        : calculateTotalQuantity(formData.sizes);
       const freeQty = Math.max(0, Number(formData.freeQuantity) || 0);
       const totalQty = paidQty + freeQty;
-      const totalAmount = paidQty * Number(formData.unitPrice);
+      const totalAmount = hasPriceItems
+        ? formData.priceItems.reduce(
+          (sum, item) =>
+            sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) + getPlusSizeSurcharge(item.sizes, plusSizeFee),
+          0
+        )
+        : paidQty * Number(formData.unitPrice) + getPlusSizeSurcharge(formData.sizes, plusSizeFee);
 
       const payload = {
         orderNumber: formData.orderNumber,
@@ -372,19 +434,22 @@ export default function AdminOrdersPage() {
         productName: formData.productName,
         collarType: formData.collarType,
         fabricType: formData.fabricType,
-        sizes: formData.sizes,
+        sizes: finalSizes,
         paidQuantity: paidQty,
         freeQuantity: freeQty,
         totalQuantity: totalQty,
         unitPrice: Number(formData.unitPrice),
+        costPrice: Number(formData.costPrice) || 0,
+        plusSizeFee: Number(plusSizeFee) || 0,
+        priceItems: formData.priceItems || [],
         totalAmount: totalAmount,
         depositAmount: Number(formData.depositAmount),
         remainingAmount: Math.max(0, totalAmount - Number(formData.depositAmount)),
         paymentStatus: (Number(formData.depositAmount) >= totalAmount
           ? 'paid'
           : Number(formData.depositAmount) > 0
-          ? 'partial'
-          : 'unpaid') as PaymentStatus,
+            ? 'partial'
+            : 'unpaid') as PaymentStatus,
         orderDate: formData.orderDate,
         productionDate: formData.productionDate,
         deliveryDate: formData.deliveryDate,
@@ -396,9 +461,9 @@ export default function AdminOrdersPage() {
             .map(([sz, q]) => `${sz}: ${q}`)
             .join(', ')
             ? `ໄຊສ໌ໂຕແຖມ: ${Object.entries(freeSizes)
-                .filter(([, q]) => q > 0)
-                .map(([sz, q]) => `${sz}: ${q}`)
-                .join(', ')}`
+              .filter(([, q]) => q > 0)
+              .map(([sz, q]) => `${sz}: ${q}`)
+              .join(', ')}`
             : '',
         ]
           .filter(Boolean)
@@ -476,9 +541,9 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
 📅 ວັນທີສົ່ງຜະລິດ: ${order.productionDate || 'ກຳລັງດຳເນີນການ'}
 🚚 ວັນທີນັດຮັບເຄື່ອງ: ${order.deliveryDate || 'ຈະແຈ້ງໃຫ້ຊາບ'}
 ━━━━━━━━━━━━━━━━
-💰 ລາຄາລວມ: ${order.totalAmount.toLocaleString()} ກີບ
-💵 ເງິນມັດຈຳແລ້ວ: ${order.depositAmount.toLocaleString()} ກີບ
-⚠️ ເງິນຄ້າງຊຳລະ: ${order.remainingAmount.toLocaleString()} ກີບ
+💰 ລາຄາລວມ: ${order.totalAmount.toLocaleString('en-US')} ກີບ
+💵 ເງິນມັດຈຳແລ້ວ: ${order.depositAmount.toLocaleString('en-US')} ກີບ
+⚠️ ເງິນຄ້າງຊຳລະ: ${order.remainingAmount.toLocaleString('en-US')} ກີບ
 ສະຖານະ: ${order.status.toUpperCase()}
 ━━━━━━━━━━━━━━━━
 ຂອບໃຈທີ່ເລືອກໃຊ້ບໍລິການ ND SPORTWEAR!
@@ -567,6 +632,16 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
 
           <button
             type="button"
+            onClick={() => setShowFinanceSummary((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition ${showFinanceSummary
+                ? 'bg-amber-500 text-white border-amber-500'
+                : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+              }`}
+          >
+            <span>📊 ສະຫຼຸບລາຍຮັບ-ລາຍຈ່າຍ</span>
+          </button>
+          <button
+            type="button"
             onClick={async () => {
               const res = await syncLocalOrdersToSupabase();
               setSyncPopup(
@@ -619,7 +694,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
           <p className="text-lg sm:text-xl font-black text-emerald-600 truncate">
-            {totalDepositSum.toLocaleString()} ກີບ
+            {totalDepositSum.toLocaleString('en-US')} ກີບ
           </p>
           <p className="text-[10px] text-slate-400 mt-0.5">ຮັບມັດຈຳແລ້ວ</p>
         </div>
@@ -631,11 +706,127 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
             <AlertCircle className="w-4 h-4 text-rose-500" />
           </div>
           <p className="text-lg sm:text-xl font-black text-rose-600 truncate">
-            {totalRemainingSum.toLocaleString()} ກີບ
+            {totalRemainingSum.toLocaleString('en-US')} ກີບ
           </p>
           <p className="text-[10px] text-slate-400 mt-0.5">ເກັບຕອນສົ່ງມອບເຄື່ອງ</p>
         </div>
       </div>
+
+      {/* Finance & Sold Items Summary Panel */}
+      {showFinanceSummary && (() => {
+        const activeOrders = orders.filter((o) => o.status !== 'cancelled');
+        const getOrderPaidQty = (o: Order) =>
+          o.priceItems && o.priceItems.length > 0
+            ? o.priceItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0)
+            : o.paidQuantity || 0;
+        const getOrderCost = (o: Order) => {
+          if (o.priceItems && o.priceItems.length > 0) {
+            return o.priceItems.reduce(
+              (sum, it) => sum + (Number(it.costPrice) || 0) * (Number(it.quantity) || 0),
+              0
+            );
+          }
+          const qtyTotal = o.totalQuantity || (o.paidQuantity || 0) + (o.freeQuantity || 0);
+          return (o.costPrice || 0) * qtyTotal;
+        };
+        const totalRevenue = activeOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
+        const totalCost = activeOrders.reduce((s, o) => s + getOrderCost(o), 0);
+        const netProfit = totalRevenue - totalCost;
+        const totalPaidShirts = activeOrders.reduce((s, o) => s + getOrderPaidQty(o), 0);
+        const totalFreeShirts = activeOrders.reduce((s, o) => s + (o.freeQuantity || 0), 0);
+        const totalSoldShirts = totalPaidShirts + totalFreeShirts;
+
+        return (
+          <div className="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-black text-slate-900">
+                  📊 ສະຫຼຸບລາຍຮັບ-ລາຍຈ່າຍ ແລະ ຈຳນວນເສື້ອທີ່ຂາຍໄດ້ (Revenue, Cost & Sold Summary)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  ຄຳນວນຈາກອໍເດີທີ່ບໍ່ໄດ້ຍົກເລີກ ({activeOrders.length} ອໍເດີ) — ຕົ້ນທຶນຄິດໄລ່ລວມທັງໂຕແຖມ
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFinanceSummary(false)}
+                className="self-start sm:self-auto text-xs font-bold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100"
+              >
+                ປິດ (Close)
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100">
+                <span className="text-[11px] font-bold text-blue-700 block">ລາຍຮັບທັງໝົດ (Total Revenue)</span>
+                <p className="text-lg font-black text-blue-900 mt-1">{totalRevenue.toLocaleString('en-US')} ກີບ</p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-100">
+                <span className="text-[11px] font-bold text-rose-700 block">ລາຍຈ່າຍຕົ້ນທຶນ (Total Cost)</span>
+                <p className="text-lg font-black text-rose-900 mt-1">{totalCost.toLocaleString('en-US')} ກີບ</p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                <span className="text-[11px] font-bold text-emerald-700 block">ກຳໄລສຸດທິ (Net Profit)</span>
+                <p className={`text-lg font-black mt-1 ${netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {netProfit.toLocaleString('en-US')} ກີບ
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100">
+                <span className="text-[11px] font-bold text-amber-800 block">ຂາຍໄປແລ້ວທັງໝົດ (ລວມໂຕແຖມ)</span>
+                <p className="text-lg font-black text-amber-900 mt-1">{totalSoldShirts.toLocaleString('en-US')} ໂຕ</p>
+                <p className="text-[10px] text-amber-700 mt-0.5">
+                  ຊື້ {totalPaidShirts.toLocaleString('en-US')} ໂຕ + ແຖມ {totalFreeShirts.toLocaleString('en-US')} ໂຕ
+                </p>
+              </div>
+            </div>
+
+            {activeOrders.length > 0 && (
+              <div className="overflow-x-auto border border-slate-100 rounded-xl">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-100">
+                    <tr>
+                      <th className="px-3 py-2">ເລກອໍເດີ</th>
+                      <th className="px-3 py-2">ລູກຄ້າ</th>
+                      <th className="px-3 py-2 text-right">ຈຳນວນຊື້</th>
+                      <th className="px-3 py-2 text-right">ແຖມ</th>
+                      <th className="px-3 py-2 text-right">ລວມ (ໂຕ)</th>
+                      <th className="px-3 py-2 text-right">ລາຍຮັບ</th>
+                      <th className="px-3 py-2 text-right">ຕົ້ນທຶນລວມ</th>
+                      <th className="px-3 py-2 text-right">ກຳໄລ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {activeOrders.map((o) => {
+                      const paidQ = getOrderPaidQty(o);
+                      const qtyTotal = paidQ + (o.freeQuantity || 0);
+                      const orderCost = getOrderCost(o);
+                      const orderProfit = (o.totalAmount || 0) - orderCost;
+                      return (
+                        <tr key={o.id} className="hover:bg-slate-50/70">
+                          <td className="px-3 py-2 font-bold text-slate-800">{o.orderNumber}</td>
+                          <td className="px-3 py-2 text-slate-600">{o.customerName}</td>
+                          <td className="px-3 py-2 text-right">{paidQ}</td>
+                          <td className="px-3 py-2 text-right text-amber-600 font-bold">{o.freeQuantity || 0}</td>
+                          <td className="px-3 py-2 text-right font-black text-slate-900">{qtyTotal}</td>
+                          <td className="px-3 py-2 text-right font-bold text-blue-700">
+                            {(o.totalAmount || 0).toLocaleString('en-US')}
+                          </td>
+                          <td className="px-3 py-2 text-right text-rose-600">
+                            {orderCost.toLocaleString('en-US')}
+                          </td>
+                          <td className={`px-3 py-2 text-right font-bold ${orderProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            {orderProfit.toLocaleString('en-US')}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
@@ -666,9 +857,8 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                 <button
                   key={tab.id}
                   onClick={() => setStatusFilter(tab.id as any)}
-                  className={`px-2.5 py-1 rounded-lg transition whitespace-nowrap ${
-                    statusFilter === tab.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg transition whitespace-nowrap ${statusFilter === tab.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -720,10 +910,32 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
                 {filteredOrders.map((ord) => {
-                  const sizeText = ord.sizes?.map((s) => `${s.size}:${s.quantity}`).join(' ') || '';
+                  const displaySizes =
+                    ord.sizes && ord.sizes.length > 0
+                      ? ord.sizes
+                      : (() => {
+                          const m = new Map<string, number>();
+                          for (const it of ord.priceItems || []) {
+                            for (const s of it.sizes || []) {
+                              if (s.quantity > 0) m.set(s.size, (m.get(s.size) || 0) + s.quantity);
+                            }
+                          }
+                          return STANDARD_SIZES.filter((sz) => m.has(sz)).map((sz) => ({
+                            size: sz,
+                            quantity: m.get(sz)!,
+                          }));
+                        })();
+                  const sizeText = displaySizes.map((s) => `${s.size}(${s.quantity})`).join(', ');
 
                   return (
-                    <tr key={ord.id} className="hover:bg-slate-50/70 transition">
+                    <tr
+                      key={ord.id}
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('button, a, select, input')) return;
+                        openEditModal(ord, true);
+                      }}
+                      className="hover:bg-slate-50/70 transition cursor-pointer"
+                    >
                       {/* Order No & Date */}
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span className="font-mono font-bold text-slate-900 block text-xs">
@@ -741,9 +953,9 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                           const orderImgs = (ord.images && ord.images.length > 0)
                             ? ord.images
                             : (() => {
-                                const prod = products.find(p => p.id === ord.productId || p.code === ord.productCode);
-                                return prod?.imageMockup ? [prod.imageMockup] : [];
-                              })();
+                              const prod = products.find(p => p.id === ord.productId || p.code === ord.productCode);
+                              return prod?.imageMockup ? [prod.imageMockup] : [];
+                            })();
 
                           if (orderImgs.length === 0) {
                             return (
@@ -836,7 +1048,19 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                           {Boolean(ord.freeQuantity && ord.freeQuantity > 0) && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.2 rounded">
                               <Gift className="w-2.5 h-2.5 text-amber-600" />
-                              <span>+ ແຖມ {ord.freeQuantity} ໂຕ</span>
+                              <span>
+                                + ແຖມ {ord.freeQuantity} ໂຕ
+                                {(() => {
+                                  const m = ord.notes?.match(/ໄຊສ໌ໂຕແຖມ:\s*([^|]+)/);
+                                  if (!m) return null;
+                                  const formatted = m[1]
+                                    .split(',')
+                                    .map((p) => p.trim().replace(/:\s*/, '(') + ')')
+                                    .filter((p) => p !== ')')
+                                    .join(', ');
+                                  return formatted ? `: ${formatted}` : null;
+                                })()}
+                              </span>
                             </span>
                           )}
                           <span className="text-[10px] font-bold text-slate-700 bg-slate-200/70 px-1.5 py-0.2 rounded font-mono">
@@ -864,14 +1088,14 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                       {/* Financials: Total, Deposit, Remaining */}
                       <td className="py-3 px-4 whitespace-nowrap min-w-[150px]">
                         <p className="font-black text-slate-900 text-xs">
-                          {ord.totalAmount.toLocaleString()} ກີບ
+                          {ord.totalAmount.toLocaleString('en-US')} ກີບ
                         </p>
                         <div className="text-[10px] mt-0.5 space-y-0.5">
                           <p className="text-emerald-600 font-medium">
-                            ມັດຈຳ: <strong>{ord.depositAmount.toLocaleString()}</strong> ກີບ
+                            ມັດຈຳ: <strong>{ord.depositAmount.toLocaleString('en-US')}</strong> ກີບ
                           </p>
                           <p className={ord.remainingAmount > 0 ? 'text-rose-600 font-bold' : 'text-slate-400'}>
-                            ຄ້າງຈ່າຍ: <strong>{ord.remainingAmount.toLocaleString()}</strong> ກີບ
+                            ຄ້າງຈ່າຍ: <strong>{ord.remainingAmount.toLocaleString('en-US')}</strong> ກີບ
                           </p>
                         </div>
                         <div className="mt-1">{getPaymentBadge(ord.paymentStatus)}</div>
@@ -889,17 +1113,17 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                                   ord.status === 'pending'
                                     ? 'in_production'
                                     : ord.status === 'in_production'
-                                    ? 'ready'
-                                    : 'delivered';
+                                      ? 'ready'
+                                      : 'delivered';
                                 await updateOrder(
                                   ord.id,
                                   nextStatus === 'delivered'
                                     ? {
-                                        status: nextStatus,
-                                        paymentStatus: 'paid',
-                                        depositAmount: ord.totalAmount,
-                                        remainingAmount: 0,
-                                      }
+                                      status: nextStatus,
+                                      paymentStatus: 'paid',
+                                      depositAmount: ord.totalAmount,
+                                      remainingAmount: 0,
+                                    }
                                     : { status: nextStatus }
                                 );
                                 await loadData();
@@ -918,11 +1142,10 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                           {/* Copy WhatsApp Receipt Button */}
                           <button
                             onClick={() => copyReceiptText(ord)}
-                            className={`p-1.5 rounded-lg border text-xs transition ${
-                              copiedId === ord.id
+                            className={`p-1.5 rounded-lg border text-xs transition ${copiedId === ord.id
                                 ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
                                 : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                            }`}
+                              }`}
                             title="ຄັດລອກໃບຢືນຢັນອໍເດີສຳລັບສົ່ງ WhatsApp"
                           >
                             {copiedId === ord.id ? (
@@ -930,6 +1153,14 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                             ) : (
                               <Copy className="w-3.5 h-3.5" />
                             )}
+                          </button>
+
+                          <button
+                            onClick={() => setBillOrder(ord)}
+                            className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-emerald-600 hover:border-emerald-500 transition"
+                            title="ອອກບິນ PDF / JPG (A4)"
+                          >
+                            <FileText className="w-4 h-4" />
                           </button>
 
                           <button
@@ -958,24 +1189,38 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
         )}
       </div>
 
+      {/* Bill / Receipt A4 Export Modal */}
+      <OrderBillModal order={billOrder} onClose={() => setBillOrder(null)} />
+
       {/* Add / Edit Order Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-3xl w-full p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="font-black text-base text-slate-900 flex items-center gap-2">
-                <ShoppingBag className="w-4 h-4 text-brand-blue" />
-                <span>{editingOrder ? `ແກ້ໄຂອໍເດີ (${formData.orderNumber})` : 'ສ້າງອໍເດີໃໝ່ (New Order)'}</span>
+          <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white/95 backdrop-blur-sm shrink-0">
+              <h3 className="font-black text-base text-slate-900 flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl bg-brand-blue/10 text-brand-blue flex items-center justify-center">
+                  <ShoppingBag className="w-4 h-4" />
+                </span>
+                <span>
+                  {isViewOnly
+                    ? `ລາຍລະອຽດອໍເດີ (${formData.orderNumber})`
+                    : editingOrder
+                    ? `ແກ້ໄຂອໍເດີ (${formData.orderNumber})`
+                    : 'ສ້າງອໍເດີໃໝ່ (New Order)'}
+                </span>
               </h3>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100"
+                aria-label="Close modal"
+                className="p-2 rounded-full bg-slate-100 text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+              <fieldset disabled={isViewOnly} className="space-y-4 disabled:opacity-95">
               {/* Section 1: Customer Details */}
               <div className="bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
                 <span className="font-bold text-slate-800 text-xs block flex items-center gap-1.5">
@@ -1048,10 +1293,57 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
 
               {/* Section 2: Product & Sizes */}
               <div className="bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
-                <span className="font-bold text-slate-800 text-xs block flex items-center gap-1.5">
-                  <Shirt className="w-3.5 h-3.5 text-brand-blue" />
-                  <span>2. ລາຍລະອຽດເສື້ອ & ຈຳນວນໄຊສ໌ (Shirt & Size Breakdown)</span>
-                </span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                    <Shirt className="w-3.5 h-3.5 text-brand-blue" />
+                    <span>2. ລາຍລະອຽດເສື້ອ & ຈຳນວນໄຊສ໌ (Shirt & Size Breakdown)</span>
+                  </span>
+
+                  <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-[11px] font-bold self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStyleMode('single');
+                        setFormData({ ...formData, priceItems: [] });
+                      }}
+                      className={`px-3 py-1 rounded-lg transition ${styleMode === 'single' ? 'bg-white text-brand-blue shadow-xs' : 'text-slate-600'
+                        }`}
+                    >
+                      ແບບດຽວ (Single)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStyleMode('multiple');
+                        if (!formData.priceItems || formData.priceItems.length === 0) {
+                          const firstCollar = collarList[0];
+                          const baseProd = products.find((p) => p.id === formData.productId);
+                          const basePrice = baseProd?.price || 150000;
+                          const unitP = firstCollar && firstCollar.extraPrice > 0 ? firstCollar.extraPrice : basePrice;
+                          const costP = firstCollar?.costPrice || 0;
+                          const firstItem: OrderPriceItem = {
+                            id: `pi-${Date.now()}`,
+                            label: `${firstCollar?.name || formData.collarType || 'ຄໍມົນ'} ແຂນສັ້ນ`,
+                            collarType: firstCollar?.name || formData.collarType || '',
+                            sleeveType: 'short',
+                            quantity: 1,
+                            unitPrice: unitP,
+                            costPrice: costP,
+                          };
+                          setFormData({
+                            ...formData,
+                            priceItems: [firstItem],
+                            totalAmount: unitP,
+                          });
+                        }
+                      }}
+                      className={`px-3 py-1 rounded-lg transition ${styleMode === 'multiple' ? 'bg-white text-brand-blue shadow-xs' : 'text-slate-600'
+                        }`}
+                    >
+                      ຫຼາຍແບບ / ຫຼາຍລາຄາ (Multiple)
+                    </button>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
@@ -1062,18 +1354,16 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                           <button
                             type="button"
                             onClick={() => setProductMode('existing')}
-                            className={`px-2 py-0.5 rounded-md transition ${
-                              productMode === 'existing' ? 'bg-white text-brand-blue shadow-xs' : 'text-slate-500'
-                            }`}
+                            className={`px-2 py-0.5 rounded-md transition ${productMode === 'existing' ? 'bg-white text-brand-blue shadow-xs' : 'text-slate-500'
+                              }`}
                           >
                             ເລືອກທີ່ມີຢູ່
                           </button>
                           <button
                             type="button"
                             onClick={() => setProductMode('new')}
-                            className={`px-2 py-0.5 rounded-md transition ${
-                              productMode === 'new' ? 'bg-brand-blue text-white shadow-xs' : 'text-slate-500'
-                            }`}
+                            className={`px-2 py-0.5 rounded-md transition ${productMode === 'new' ? 'bg-brand-blue text-white shadow-xs' : 'text-slate-500'
+                              }`}
                           >
                             + ສ້າງເສື້ອໃໝ່
                           </button>
@@ -1169,7 +1459,14 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                     <label className="font-bold text-slate-700 block mb-1">ຄໍເສື້ອ (Collar):</label>
                     <Select
                       value={formData.collarType}
-                      onValueChange={(val) => setFormData({ ...formData, collarType: val })}
+                      onValueChange={(val) => {
+                        const selectedCollar = collarList.find((c) => c.name === val);
+                        setFormData({
+                          ...formData,
+                          collarType: val,
+                          costPrice: selectedCollar?.costPrice ?? formData.costPrice,
+                        });
+                      }}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="-- ເລືອກຄໍເສື້ອ --" />
@@ -1218,38 +1515,48 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                     </label>
                     <div className="text-right">
                       <span className="font-black text-brand-blue text-xs">
-                        ສັ່ງ: {calculateTotalQuantity(formData.sizes)} ໂຕ
-                        {Number(formData.freeQuantity) > 0 && (
-                          <span className="text-amber-600 ml-1">
-                            (+ ແຖມ {formData.freeQuantity} ໂຕ)
-                          </span>
-                        )}
-                        {' = '}
-                        ລວມຜະລິດ: {calculateTotalQuantity(formData.sizes) + (Number(formData.freeQuantity) || 0)} ໂຕ
+                        {(() => {
+                          const orderedQty =
+                            styleMode === 'multiple' && formData.priceItems?.length > 0
+                              ? formData.priceItems.reduce((s, it) => s + (Number(it.quantity) || 0), 0)
+                              : calculateTotalQuantity(formData.sizes);
+                          const freeQ = Number(formData.freeQuantity) || 0;
+                          return (
+                            <>
+                              ສັ່ງ: {orderedQty} ໂຕ
+                              {freeQ > 0 && (
+                                <span className="text-amber-600 ml-1">(+ ແຖມ {freeQ} ໂຕ)</span>
+                              )}
+                              {' = '}ລວມຜະລິດ: {orderedQty + freeQ} ໂຕ
+                            </>
+                          );
+                        })()}
                       </span>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 sm:grid-cols-9 gap-1.5">
-                    {STANDARD_SIZES.map((sz) => {
-                      const item = formData.sizes.find((s) => s.size === sz);
-                      const qty = item ? item.quantity : 0;
+                  {styleMode === 'single' && (
+                    <div className="grid grid-cols-3 sm:grid-cols-9 gap-1.5">
+                      {STANDARD_SIZES.map((sz) => {
+                        const item = formData.sizes.find((s) => s.size === sz);
+                        const qty = item ? item.quantity : 0;
 
-                      return (
-                        <div key={sz} className="bg-white p-2 rounded-xl border border-slate-200 text-center">
-                          <span className="font-bold text-slate-700 block mb-1 font-mono">{sz}</span>
-                          <input
-                            type="number"
-                            min="0"
-                            placeholder="0"
-                            value={qty > 0 ? qty : ''}
-                            onChange={(e) => handleSizeChange(sz, Number(e.target.value))}
-                            className="w-full text-center px-1 py-1 rounded-lg border border-slate-200 text-xs font-bold focus:border-brand-blue focus:outline-none"
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
+                        return (
+                          <div key={sz} className="bg-white p-2 rounded-xl border border-slate-200 text-center">
+                            <span className="font-bold text-slate-700 block mb-1 font-mono">{sz}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder="0"
+                              value={qty > 0 ? qty : ''}
+                              onChange={(e) => handleSizeChange(sz, Number(e.target.value))}
+                              className="w-full text-center px-1 py-1 rounded-lg border border-slate-200 text-xs font-bold focus:border-brand-blue focus:outline-none"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   {/* Free / Bonus Quantity & Promotion Selection Card */}
                   <div className="mt-2.5 p-3.5 bg-amber-50/70 border border-amber-200/90 rounded-2xl space-y-3">
@@ -1341,11 +1648,10 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                             <span>
                               {paid < curPromo.buyQuantity
                                 ? `ຍອດສັ່ງ ${paid} ໂຕ ຍັງບໍ່ຮອດເກນໂປຣ (ຂັ້ນຕ່ຳ ${curPromo.buyQuantity} ໂຕ)`
-                                : `ຄິດໄລ່ຕາມໂປຣ: ສັ່ງ ${paid} ໂຕ → ແຖມ ${formData.freeQuantity} ໂຕ ${
-                                    curPromo.isStepMultiplier
-                                      ? `(ຄູນທຸກໆ ${curPromo.buyQuantity} ໂຕ ແຖມ ${curPromo.freeQuantity})`
-                                      : ''
-                                  }`}
+                                : `ຄິດໄລ່ຕາມໂປຣ: ສັ່ງ ${paid} ໂຕ → ແຖມ ${formData.freeQuantity} ໂຕ ${curPromo.isStepMultiplier
+                                  ? `(ຄູນທຸກໆ ${curPromo.buyQuantity} ໂຕ ແຖມ ${curPromo.freeQuantity})`
+                                  : ''
+                                }`}
                             </span>
                           </span>
                           <span className="text-[10px] text-slate-500">
@@ -1376,37 +1682,347 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                   <span>3. ການເງິນ: ລາຄາ, ເງິນມັດຈຳ ແລະ ເງິນຄ້າງຈ່າຍ (Financials & Payment)</span>
                 </span>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* Multi-Price Variants (e.g. คอกลม แขนสั้น + คอปกโปโล แขนยาว) */}
+                {styleMode === 'multiple' && (
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-slate-800 block">
+                          ແຍກຫຼາຍລາຄາໃນອໍເດີດຽວ (Optional - ເຊັ່ນ: ຄໍມົນ/ຄໍປົກໂປໂລ, ແຂນສັ້ນ/ແຂນຍາວ)
+                        </span>
+                        <span className="text-[10px] text-slate-500">
+                          ຖ້າມີການເພີ່ມລາຍການດ້ານລຸ່ມ ລະບົບຈະຄຳນວນຍອດລວມຈາກລາຍການເຫຼົ່ານີ້ອັດຕະໂນມັດ
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newItem: OrderPriceItem = {
+                            id: `pi-${Date.now()}`,
+                            label: `${formData.collarType || 'ຄໍມົນ'} ແຂນສັ້ນ`,
+                            collarType: formData.collarType || collarList[0]?.name || '',
+                            sleeveType: 'short',
+                            quantity: 1,
+                            unitPrice: formData.unitPrice || 150000,
+                            costPrice: formData.costPrice || 0,
+                          };
+                          const nextItems = [...(formData.priceItems || []), newItem];
+                          const nextTotal = nextItems.reduce(
+                            (s, it) => s + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
+                            0
+                          );
+                          setFormData({ ...formData, priceItems: nextItems, totalAmount: nextTotal });
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-blue/10 text-brand-blue hover:bg-brand-blue/20 font-bold text-[11px] transition shrink-0"
+                      >
+                        <PlusCircle className="w-3.5 h-3.5" />
+                        <span>+ ເພີ່ມລາຄາ</span>
+                      </button>
+                    </div>
+
+                    {formData.priceItems && formData.priceItems.length > 0 && (
+                      <div className="space-y-2 pt-1">
+                        {formData.priceItems.map((item, idx) => (
+                          <div key={item.id} className="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded-lg border border-slate-200/70">
+                            <div className="col-span-6 sm:col-span-3">
+                              <select
+                                value={item.collarType || ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  const selectedCollar = collarList.find((c) => c.name === val);
+                                  const sleeveLabel = item.sleeveType === 'long' ? 'ແຂນຍາວ' : 'ແຂນສັ້ນ';
+                                  const next = [...formData.priceItems];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    collarType: val,
+                                    label: `${val} ${sleeveLabel}`.trim(),
+                                    costPrice: selectedCollar?.costPrice ?? next[idx].costPrice,
+                                  };
+                                  setFormData({ ...formData, priceItems: next });
+                                }}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                              >
+                                <option value="">-- ຄໍເສື້ອ --</option>
+                                {collarList.map((c) => (
+                                  <option key={c.id} value={c.name}>
+                                    {c.name} {c.extraPrice > 0 ? `(+${c.extraPrice.toLocaleString('en-US')})` : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="col-span-6 sm:col-span-2">
+                              <select
+                                value={item.sleeveType || 'short'}
+                                onChange={(e) => {
+                                  const val = e.target.value as 'short' | 'long';
+                                  const sleeveLabel = val === 'long' ? 'ແຂນຍາວ' : 'ແຂນສັ້ນ';
+                                  const next = [...formData.priceItems];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    sleeveType: val,
+                                    label: `${next[idx].collarType || ''} ${sleeveLabel}`.trim(),
+                                  };
+                                  setFormData({ ...formData, priceItems: next });
+                                }}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                              >
+                                <option value="short">ແຂນສັ້ນ</option>
+                                <option value="long">ແຂນຍາວ</option>
+                              </select>
+                            </div>
+                            <div className="col-span-4 sm:col-span-2">
+                              <input
+                                type="number"
+                                min={1}
+                                placeholder="ຈຳນວນ"
+                                value={item.quantity}
+                                onChange={(e) => {
+                                  const next = [...formData.priceItems];
+                                  next[idx] = { ...next[idx], quantity: Number(e.target.value) };
+                                  const nextTotal = next.reduce(
+                                    (s, it) => s + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
+                                    0
+                                  );
+                                  setFormData({ ...formData, priceItems: next, totalAmount: nextTotal });
+                                }}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold"
+                              />
+                            </div>
+                            <div className="col-span-4 sm:col-span-3">
+                              <input
+                                type="number"
+                                min={0}
+                                placeholder="ລາຄາຂາຍ"
+                                value={item.unitPrice}
+                                onChange={(e) => {
+                                  const next = [...formData.priceItems];
+                                  next[idx] = { ...next[idx], unitPrice: Number(e.target.value) };
+                                  const nextTotal = next.reduce(
+                                    (s, it) => s + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
+                                    0
+                                  );
+                                  setFormData({ ...formData, priceItems: next, totalAmount: nextTotal });
+                                }}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-brand-blue"
+                              />
+                            </div>
+                            <div className="col-span-3 sm:col-span-2">
+                              <input
+                                type="number"
+                                min={0}
+                                placeholder="ຕົ້ນທຶນ"
+                                value={item.costPrice}
+                                onChange={(e) => {
+                                  const next = [...formData.priceItems];
+                                  next[idx] = { ...next[idx], costPrice: Number(e.target.value) };
+                                  setFormData({ ...formData, priceItems: next });
+                                }}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-rose-600"
+                              />
+                            </div>
+                            <div className="col-span-1 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = formData.priceItems.filter((_, i) => i !== idx);
+                                  const nextTotal =
+                                    next.length > 0
+                                      ? next.reduce(
+                                        (s, it) => s + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
+                                        0
+                                      )
+                                      : formData.sizes.reduce((s, it) => s + (Number(it.quantity) || 0), 0) *
+                                      Number(formData.unitPrice);
+                                  setFormData({ ...formData, priceItems: next, totalAmount: nextTotal });
+                                }}
+                                className="p-1 text-slate-400 hover:text-rose-600"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            {/* Per-price-item sizes breakdown */}
+                            <div className="col-span-12 pt-1.5 border-t border-slate-200/60">
+                              <div className="grid grid-cols-3 sm:grid-cols-9 gap-1">
+                                {STANDARD_SIZES.map((sz) => {
+                                  const szItem = (item.sizes || []).find((s) => s.size === sz);
+                                  const szQty = szItem ? szItem.quantity : 0;
+                                  return (
+                                    <div key={sz} className="bg-white p-1 rounded-lg border border-slate-200 text-center">
+                                      <span className="font-bold text-slate-600 block text-[10px] font-mono">{sz}</span>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        placeholder="0"
+                                        value={szQty > 0 ? szQty : ''}
+                                        onChange={(e) => {
+                                          const val = Math.max(0, Number(e.target.value) || 0);
+                                          const prevSizes = item.sizes || [];
+                                          const exists = prevSizes.some((s) => s.size === sz);
+                                          const nextSizes = exists
+                                            ? prevSizes.map((s) => (s.size === sz ? { ...s, quantity: val } : s))
+                                            : [...prevSizes, { size: sz, quantity: val }];
+                                          const filteredSizes = nextSizes.filter((s) => s.quantity > 0);
+                                          const sumQty = filteredSizes.reduce((s, it) => s + it.quantity, 0);
+                                          const next = [...formData.priceItems];
+                                          next[idx] = {
+                                            ...next[idx],
+                                            sizes: filteredSizes,
+                                            quantity: sumQty,
+                                          };
+                                          const nextTotal = next.reduce(
+                                            (s, it) =>
+                                              s +
+                                              (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0) +
+                                              getPlusSizeSurcharge(it.sizes, plusSizeFee),
+                                            0
+                                          );
+                                          setFormData({ ...formData, priceItems: next, totalAmount: nextTotal });
+                                        }}
+                                        className="w-full text-center px-0.5 py-0.5 rounded border border-slate-200 text-[11px] font-bold focus:border-brand-blue focus:outline-none"
+                                      />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className={`grid grid-cols-1 ${styleMode === 'single' ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3`}>
+                  {styleMode === 'single' && (
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">ລາຄາຂາຍຕໍ່ໂຕ (Selling Price - Kip):</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        value={(Number(formData.unitPrice) || 0).toLocaleString('en-US')}
+                        onChange={(e) => {
+                          const raw = Number(e.target.value.replace(/[^0-9]/g, '')) || 0;
+                          handleUnitPriceChange(raw);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white font-bold"
+                      />
+                    </div>
+                  )}
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">ລາຄາຕໍ່ໂຕ (Unit Price - Kip):</label>
+                    <label className="font-bold text-slate-700 block mb-1">ບວກເພີ່ມໄຊສ໌ 3XL+ (ກີບ/ໂຕ):</label>
                     <input
-                      type="number"
-                      required
-                      value={formData.unitPrice}
-                      onChange={(e) => handleUnitPriceChange(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white font-bold"
+                      type="text"
+                      inputMode="numeric"
+                      value={(Number(plusSizeFee) || 0).toLocaleString('en-US')}
+                      onChange={(e) => {
+                        const newFee = Number(e.target.value.replace(/[^0-9]/g, '')) || 0;
+                        setPlusSizeFee(newFee);
+                        const hasPriceItems = formData.priceItems && formData.priceItems.length > 0;
+      const mergedSizesMap = new Map<string, number>();
+      if (hasPriceItems) {
+        for (const item of formData.priceItems) {
+          for (const s of item.sizes || []) {
+            if (s.quantity > 0) {
+              mergedSizesMap.set(s.size, (mergedSizesMap.get(s.size) || 0) + s.quantity);
+            }
+          }
+        }
+      }
+      const finalSizes: OrderSizeItem[] = hasPriceItems
+        ? STANDARD_SIZES.filter((sz) => mergedSizesMap.has(sz)).map((sz) => ({
+            size: sz,
+            quantity: mergedSizesMap.get(sz)!,
+          }))
+        : formData.sizes;
+                        const nextTotal = hasPriceItems
+                          ? formData.priceItems.reduce(
+                            (sum, item) =>
+                              sum +
+                              (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) +
+                              getPlusSizeSurcharge(item.sizes, newFee),
+                            0
+                          )
+                          : formData.sizes.reduce((s, it) => s + (Number(it.quantity) || 0), 0) *
+                          Number(formData.unitPrice) +
+                          getPlusSizeSurcharge(formData.sizes, newFee);
+                        setFormData({ ...formData, totalAmount: nextTotal });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white font-bold text-amber-700"
                     />
                   </div>
-
                   <div>
                     <label className="font-bold text-slate-700 block mb-1">ຍອດລວມທັງໝົດ (Total Amount):</label>
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       required
-                      value={formData.totalAmount}
-                      onChange={(e) => setFormData({ ...formData, totalAmount: Number(e.target.value) })}
+                      value={(Number(formData.totalAmount) || 0).toLocaleString('en-US')}
+                      onChange={(e) => {
+                        const raw = Number(e.target.value.replace(/[^0-9]/g, '')) || 0;
+                        setFormData({ ...formData, totalAmount: raw });
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white font-black text-brand-blue"
                     />
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">ເງິນມັດຈຳ (Deposit Received):</label>
-                    <input
-                      type="number"
-                      value={formData.depositAmount}
-                      onChange={(e) => setFormData({ ...formData, depositAmount: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white font-bold text-emerald-600"
-                    />
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="font-bold text-slate-700">ເງິນມັດຈຳ (Deposit Received):</label>
+                      <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setDepositMode('amount')}
+                          className={`px-2 py-0.5 rounded-md transition ${depositMode === 'amount' ? 'bg-white text-brand-blue shadow-xs' : 'text-slate-500'
+                            }`}
+                        >
+                          ກີບ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDepositMode('percent');
+                            setFormData((prev) => ({
+                              ...prev,
+                              depositAmount: Math.round((prev.totalAmount * depositPercent) / 100),
+                            }));
+                          }}
+                          className={`px-2 py-0.5 rounded-md transition ${depositMode === 'percent' ? 'bg-brand-blue text-white shadow-xs' : 'text-slate-500'
+                            }`}
+                        >
+                          %
+                        </button>
+                      </div>
+                    </div>
+                    {depositMode === 'amount' ? (
+                      <input
+                        type="number"
+                        value={formData.depositAmount}
+                        onChange={(e) => setFormData({ ...formData, depositAmount: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white font-bold text-emerald-600"
+                      />
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={depositPercent}
+                          onChange={(e) => {
+                            const pct = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                            setDepositPercent(pct);
+                            setFormData((prev) => ({
+                              ...prev,
+                              depositAmount: Math.round((prev.totalAmount * pct) / 100),
+                            }));
+                          }}
+                          className="w-20 px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white font-bold text-emerald-600"
+                        />
+                        <span className="text-xs font-bold text-emerald-700">
+                          % ({formData.depositAmount.toLocaleString('en-US')} ກີບ)
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1417,7 +2033,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                       ເງິນຄ້າງຈ່າຍ (Remaining Balance Due):
                     </span>
                     <p className="text-sm font-black text-rose-600">
-                      {Math.max(0, formData.totalAmount - formData.depositAmount).toLocaleString()} ກີບ
+                      {Math.max(0, formData.totalAmount - formData.depositAmount).toLocaleString('en-US')} ກີບ
                     </p>
                   </div>
                   <div className="text-right">
@@ -1550,6 +2166,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                   )}
                 </button>
               </div>
+              </fieldset>
             </form>
           </div>
         </div>

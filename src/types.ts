@@ -117,6 +117,17 @@ export interface OrderSizeItem {
   quantity: number;
 }
 
+export interface OrderPriceItem {
+  id: string;
+  label: string;
+  collarType?: string;
+  sleeveType?: 'short' | 'long';
+  sizes?: OrderSizeItem[];
+  quantity: number;
+  unitPrice: number;
+  costPrice: number;
+}
+
 export interface Order {
   id: string;
   orderNumber: string; // e.g. "ND-2026-001"
@@ -142,6 +153,9 @@ export interface Order {
 
   // Financials (in Lao Kip)
   unitPrice: number;
+  costPrice?: number;
+  plusSizeFee?: number;
+  priceItems?: OrderPriceItem[];
   totalAmount: number;
   depositAmount: number;
   remainingAmount: number; // = totalAmount - depositAmount
@@ -183,6 +197,7 @@ export interface CollarType {
   shopId?: string;
   name: string; // e.g. ຄໍມົນ, ຄໍວີ, ຄໍປົກ, ຄໍຈີນ
   extraPrice?: number;
+  costPrice?: number;
   description?: string;
   isActive: boolean;
   createdAt?: string;

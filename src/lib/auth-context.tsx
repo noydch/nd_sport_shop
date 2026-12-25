@@ -67,10 +67,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // 2. Check Supabase session if configured
       if (isConfigured) {
         try {
-          const { data: { session } } = await supabase.auth.getSession();
-          if (session?.user) {
+          const { data: { session }, error } = await supabase.auth.getSession();
+          if (session?.user && !error) {
             setUser(session.user);
             await fetchProfile(session.user.id, session.user.email, session.user.phone);
+          } else {
+            // Session expired or not signed in: clear stale local session
+            setUser(null);
+            setProfile(null);
+            setRole('customer');
+            if (typeof window !== 'undefined') {
+              localStorage.removeItem('nd_auth_user');
+              if (window.location.pathname.startsWith('/admin')) {
+                window.location.href = '/login';
+              }
+            }
           }
         } catch (err) {
           console.error('Error fetching Supabase session:', err);
@@ -83,10 +94,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initAuth();
 
     if (isConfigured) {
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
         if (session?.user) {
           setUser(session.user);
           await fetchProfile(session.user.id, session.user.email, session.user.phone);
+        } else if (event === 'SIGNED_OUT' || !session) {
+          setUser(null);
+          setProfile(null);
+          setRole('customer');
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem('nd_auth_user');
+            if (window.location.pathname.startsWith('/admin')) {
+              window.location.href = '/login';
+            }
+          }
         }
       });
 

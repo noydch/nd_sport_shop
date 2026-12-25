@@ -30,8 +30,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="lo" className="scroll-smooth">
-      <head>
+    <html lang="lo" className="scroll-smooth" suppressHydrationWarning>
+      <head suppressHydrationWarning>
         <link rel="icon" href="/images/nd-logo.png" type="image/png" />
         <link rel="shortcut icon" href="/images/nd-logo.png" type="image/png" />
         <link rel="apple-touch-icon" href="/images/nd-logo.png" />

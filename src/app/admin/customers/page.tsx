@@ -93,7 +93,7 @@ export default function AdminCustomersPage() {
                       </span>
                     </td>
                     <td className="py-3 px-4 font-black text-brand-blue">
-                      {c.totalSpent.toLocaleString()} ກີບ
+                      {c.totalSpent.toLocaleString('en-US')} ກີບ
                     </td>
                     <td className="py-3 px-4">
                       <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${

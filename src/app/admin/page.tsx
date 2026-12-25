@@ -165,7 +165,7 @@ export default function AdminDashboardPage() {
         <div className="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-4 text-white shadow-sm flex items-center justify-between">
           <div>
             <div className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider">ຍອດເງິນມັດຈຳ (Deposit Received)</div>
-            <div className="text-xl font-black mt-0.5">{totalDeposit.toLocaleString()} ກີບ</div>
+            <div className="text-xl font-black mt-0.5">{totalDeposit.toLocaleString('en-US')} ກີບ</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
             <DollarSign className="w-5 h-5 text-white" />
@@ -175,7 +175,7 @@ export default function AdminDashboardPage() {
         <div className="bg-gradient-to-br from-rose-500 to-rose-600 rounded-2xl p-4 text-white shadow-sm flex items-center justify-between">
           <div>
             <div className="text-[11px] font-bold text-rose-100 uppercase tracking-wider">ຍອດເງິນຄ້າງຈ່າຍ (Remaining Due)</div>
-            <div className="text-xl font-black mt-0.5">{totalRemaining.toLocaleString()} ກີບ</div>
+            <div className="text-xl font-black mt-0.5">{totalRemaining.toLocaleString('en-US')} ກີບ</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
             <AlertCircle className="w-5 h-5 text-white" />

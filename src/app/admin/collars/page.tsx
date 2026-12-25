@@ -2,35 +2,65 @@
 
 import React, { useState, useEffect } from 'react';
 import { CollarType } from '@/types';
-import { getCollars, addCollar, deleteCollar } from '@/lib/services/collars-service';
-import { Shirt, PlusCircle, Trash2, Check } from 'lucide-react';
+import { getCollars, addCollar, updateCollar, deleteCollar } from '@/lib/services/collars-service';
+import { Shirt, PlusCircle, Trash2, Check, Edit2, X } from 'lucide-react';
 
 export default function AdminCollarsPage() {
   const [collars, setCollars] = useState<CollarType[]>([]);
   const [name, setName] = useState('');
   const [extraPrice, setExtraPrice] = useState('0');
-  const [description, setDescription] = useState('');
+  const [costPrice, setCostPrice] = useState('0');
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   useEffect(() => {
     getCollars().then(setCollars);
   }, []);
 
-  const handleAdd = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    const created = await addCollar({
-      name: name.trim(),
-      extraPrice: Number(extraPrice) || 0,
-      description: description.trim(),
-      isActive: true,
-    });
-    setCollars((prev) => [...prev, created]);
+
+    if (editingId) {
+      const updated = await updateCollar(editingId, {
+        name: name.trim(),
+        extraPrice: Number(extraPrice) || 0,
+        costPrice: Number(costPrice) || 0,
+      });
+      if (updated) {
+        setCollars((prev) => prev.map((c) => (c.id === editingId ? updated : c)));
+      }
+      setEditingId(null);
+      setSavedMsg('ອັບເດດປະເພດຄໍເສື້ອສຳເລັດ!');
+    } else {
+      const created = await addCollar({
+        name: name.trim(),
+        extraPrice: Number(extraPrice) || 0,
+        costPrice: Number(costPrice) || 0,
+        isActive: true,
+      });
+      setCollars((prev) => [...prev, created]);
+      setSavedMsg('ເພີ່ມປະເພດຄໍເສື້ອສຳເລັດ!');
+    }
+
     setName('');
     setExtraPrice('0');
-    setDescription('');
-    setSavedMsg('ເພີ່ມປະເພດຄໍເສື້ອສຳເລັດ!');
+    setCostPrice('0');
     setTimeout(() => setSavedMsg(null), 2500);
+  };
+
+  const handleEdit = (collar: CollarType) => {
+    setEditingId(collar.id);
+    setName(collar.name);
+    setExtraPrice(String(collar.extraPrice || 0));
+    setCostPrice(String(collar.costPrice || 0));
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setName('');
+    setExtraPrice('0');
+    setCostPrice('0');
   };
 
   const handleDelete = async (id: string) => {
@@ -58,10 +88,24 @@ export default function AdminCollarsPage() {
       )}
 
       <form
-        onSubmit={handleAdd}
+        onSubmit={handleSubmit}
         className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3"
       >
-        <h2 className="font-bold text-sm text-slate-800">+ ເພີ່ມປະເພດຄໍເສື້ອໃໝ່</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold text-sm text-slate-800">
+            {editingId ? '✏️ ແກ້ໄຂປະເພດຄໍເສື້ອ' : '+ ເພີ່ມປະເພດຄໍເສື້ອໃໝ່'}
+          </h2>
+          {editingId && (
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-800"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>ຍົກເລີກ</span>
+            </button>
+          )}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <input
             type="text"
@@ -79,10 +123,10 @@ export default function AdminCollarsPage() {
             className="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:border-brand-blue focus:outline-none"
           />
           <input
-            type="text"
-            placeholder="ລາຍລະອຽດເພີ່ມເຕີມ"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            type="number"
+            placeholder="ລາຄາຕົ້ນທຶນ (ກີບ)"
+            value={costPrice}
+            onChange={(e) => setCostPrice(e.target.value)}
             className="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:border-brand-blue focus:outline-none"
           />
         </div>
@@ -90,8 +134,8 @@ export default function AdminCollarsPage() {
           type="submit"
           className="inline-flex items-center gap-1.5 bg-brand-blue hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition"
         >
-          <PlusCircle className="w-4 h-4" />
-          <span>ບັນທຶກປະເພດຄໍເສື້ອ</span>
+          {editingId ? <Check className="w-4 h-4" /> : <PlusCircle className="w-4 h-4" />}
+          <span>{editingId ? 'ບັນທຶກການແກ້ໄຂ' : 'ບັນທຶກປະເພດຄໍເສື້ອ'}</span>
         </button>
       </form>
 
@@ -104,17 +148,33 @@ export default function AdminCollarsPage() {
             <div>
               <div className="font-bold text-sm text-slate-900">{c.name}</div>
               {c.description && <p className="text-xs text-slate-500 mt-0.5">{c.description}</p>}
-              <span className="inline-block mt-2 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">
-                +{(c.extraPrice || 0).toLocaleString()} ກີບ
-              </span>
+              <div className="flex items-center gap-2 mt-2">
+                <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">
+                  ຂາຍ +{(c.extraPrice || 0).toLocaleString('en-US')} ກີບ
+                </span>
+                <span className="inline-block px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 text-[11px] font-bold">
+                  ຕົ້ນທຶນ {(c.costPrice || 0).toLocaleString('en-US')} ກີບ
+                </span>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => handleDelete(c.id)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleEdit(c)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-brand-blue hover:bg-blue-50 transition"
+                title="ແກ້ໄຂ"
+              >
+                <Edit2 className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(c.id)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                title="ລຶບ"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         ))}
       </div>

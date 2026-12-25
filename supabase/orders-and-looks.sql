@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
   total_quantity INTEGER DEFAULT 1 NOT NULL,
   custom_details TEXT,
   unit_price NUMERIC DEFAULT 0 NOT NULL,
+  cost_price NUMERIC DEFAULT 0 NOT NULL,
   total_amount NUMERIC DEFAULT 0 NOT NULL,
   deposit_amount NUMERIC DEFAULT 0 NOT NULL,
   remaining_amount NUMERIC DEFAULT 0 NOT NULL,
@@ -106,6 +107,20 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'total_amount') THEN
     ALTER TABLE public.orders ADD COLUMN total_amount NUMERIC DEFAULT 0;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'cost_price') THEN
+    ALTER TABLE public.orders ADD COLUMN cost_price NUMERIC DEFAULT 0;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'price_items') THEN
+    ALTER TABLE public.orders ADD COLUMN price_items JSONB DEFAULT '[]'::jsonb;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'plus_size_fee') THEN
+    ALTER TABLE public.orders ADD COLUMN plus_size_fee NUMERIC DEFAULT 22000;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'collar_types') THEN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'collar_types' AND column_name = 'cost_price') THEN
+      ALTER TABLE public.collar_types ADD COLUMN cost_price NUMERIC DEFAULT 0;
+    END IF;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'images') THEN
     ALTER TABLE public.orders ADD COLUMN images JSONB DEFAULT '[]'::jsonb;
