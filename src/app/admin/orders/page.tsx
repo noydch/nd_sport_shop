@@ -79,6 +79,7 @@ export default function AdminOrdersPage() {
   const [syncPopup, setSyncPopup] = useState<{ title: string; message: string; isError?: boolean } | null>(null);
   const [collarList, setCollarList] = useState<{ id: string; name: string; extraPrice: number; costPrice: number }[]>([]);
   const [styleMode, setStyleMode] = useState<'single' | 'multiple'>('single');
+  const [singleSleeveType, setSingleSleeveType] = useState<'short' | 'long'>('short');
   const [plusSizeFee, setPlusSizeFee] = useState<number>(22000);
   const [fabricList, setFabricList] = useState<{ id: string; name: string }[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -288,6 +289,7 @@ export default function AdminOrdersPage() {
     setIsViewOnly(false);
     setEditingOrder(null);
     setStyleMode('single');
+    setSingleSleeveType('short');
     setPlusSizeFee(22000);
     const defaultProduct = products[0];
     const today = new Date().toISOString().slice(0, 10);
@@ -341,6 +343,7 @@ export default function AdminOrdersPage() {
     setIsViewOnly(viewOnly);
     setEditingOrder(order);
     setStyleMode(order.priceItems && order.priceItems.length > 0 ? 'multiple' : 'single');
+    setSingleSleeveType(order.sleeveType || (/long|ແຂນຍາວ/i.test(`${order.productCode || ''} ${order.productName || ''} ${order.notes || ''}`) ? 'long' : 'short'));
     setPlusSizeFee(order.plusSizeFee ?? 22000);
     setFormData({
       orderNumber: order.orderNumber,
@@ -433,6 +436,7 @@ export default function AdminOrdersPage() {
         productCode: formData.productCode,
         productName: formData.productName,
         collarType: formData.collarType,
+        sleeveType: singleSleeveType,
         fabricType: formData.fabricType,
         sizes: finalSizes,
         paidQuantity: paidQty,
@@ -1304,6 +1308,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                       type="button"
                       onClick={() => {
                         setStyleMode('single');
+    setSingleSleeveType('short');
                         setFormData({ ...formData, priceItems: [] });
                       }}
                       className={`px-3 py-1 rounded-lg transition ${styleMode === 'single' ? 'bg-white text-brand-blue shadow-xs' : 'text-slate-600'
@@ -1487,6 +1492,20 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                       </SelectContent>
                     </Select>
                   </div>
+                  {styleMode === 'single' && (
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">ປະເພດແຂນ (Sleeve):</label>
+                      <select
+                        value={singleSleeveType}
+                        onChange={(e) => setSingleSleeveType(e.target.value as 'short' | 'long')}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-brand-blue focus:outline-none bg-white text-xs font-bold"
+                      >
+                        <option value="short">ເສື້ອແຂນສັ້ນ</option>
+                        <option value="long">ເສື້ອແຂນຍາວ</option>
+                      </select>
+                    </div>
+                  )}
+
                   <div>
                     <label className="font-bold text-slate-700 block mb-1">ເນື້ອຜ້າ (Fabric Type):</label>
                     <Select

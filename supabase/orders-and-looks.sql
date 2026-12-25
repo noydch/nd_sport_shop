@@ -117,6 +117,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'plus_size_fee') THEN
     ALTER TABLE public.orders ADD COLUMN plus_size_fee NUMERIC DEFAULT 22000;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'sleeve_type') THEN
+    ALTER TABLE public.orders ADD COLUMN sleeve_type TEXT DEFAULT 'short';
+  END IF;
   IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'collar_types') THEN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'collar_types' AND column_name = 'cost_price') THEN
       ALTER TABLE public.collar_types ADD COLUMN cost_price NUMERIC DEFAULT 0;

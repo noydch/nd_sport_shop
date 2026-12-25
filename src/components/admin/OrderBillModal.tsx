@@ -33,7 +33,7 @@ export const OrderBillModal: React.FC<OrderBillModalProps> = ({ order, onClose }
   const rows = hasPriceItems
     ? order.priceItems!.map((it, idx) => ({
         no: idx + 1,
-        name: it.label || order.productName || 'ເສື້ອກິລາ',
+        name: it.sleeveType === 'long' ? 'ເສື້ອແຂນຍາວ' : 'ເສື້ອແຂນສັ້ນ',
         fabric: order.fabricType || '-',
         collar: it.collarType || order.collarType || '-',
         qty: it.quantity || 0,
@@ -43,7 +43,11 @@ export const OrderBillModal: React.FC<OrderBillModalProps> = ({ order, onClose }
     : [
         {
           no: 1,
-          name: order.productName || order.productCode || 'ເສື້ອກິລາ',
+          name:
+            order.sleeveType === 'long' ||
+            /long|ແຂນຍາວ/i.test(`${order.productCode || ''} ${order.productName || ''}`)
+              ? 'ເສື້ອແຂນຍາວ'
+              : 'ເສື້ອແຂນສັ້ນ',
           fabric: order.fabricType || '-',
           collar: order.collarType || '-',
           qty: order.paidQuantity ?? 0,
@@ -56,15 +60,18 @@ export const OrderBillModal: React.FC<OrderBillModalProps> = ({ order, onClose }
     if (!billRef.current) return;
     setExporting('jpg');
     try {
+      if (typeof document !== 'undefined' && document.fonts) {
+        await document.fonts.ready;
+      }
       const html2canvas = (await import('html2canvas')).default;
       const canvas = await html2canvas(billRef.current, {
-        scale: 2,
+        scale: 4,
         useCORS: true,
         backgroundColor: '#ffffff',
       });
       const link = document.createElement('a');
       link.download = `Bill-${order.orderNumber}.jpg`;
-      link.href = canvas.toDataURL('image/jpeg', 0.95);
+      link.href = canvas.toDataURL('image/jpeg', 1.0);
       link.click();
     } catch (err) {
       console.error('Export JPG error:', err);
@@ -77,14 +84,17 @@ export const OrderBillModal: React.FC<OrderBillModalProps> = ({ order, onClose }
     if (!billRef.current) return;
     setExporting('pdf');
     try {
+      if (typeof document !== 'undefined' && document.fonts) {
+        await document.fonts.ready;
+      }
       const html2canvas = (await import('html2canvas')).default;
       const { jsPDF } = await import('jspdf');
       const canvas = await html2canvas(billRef.current, {
-        scale: 2,
+        scale: 4,
         useCORS: true,
         backgroundColor: '#ffffff',
       });
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
@@ -92,7 +102,7 @@ export const OrderBillModal: React.FC<OrderBillModalProps> = ({ order, onClose }
       });
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
       pdf.save(`Bill-${order.orderNumber}.pdf`);
     } catch (err) {
       console.error('Export PDF error:', err);
@@ -172,7 +182,7 @@ export const OrderBillModal: React.FC<OrderBillModalProps> = ({ order, onClose }
               {/* Customer & Dates */}
               <div className="flex justify-between text-xs font-bold mb-4 leading-relaxed">
                 <div>
-                  <p>TEL: 020 5678 1515</p>
+                  <p>TEL: {order.customerWhatsApp || order.customerPhone || '020 5678 1515'}</p>
                   <p>ຊື່ທີມ: {order.customerName}</p>
                 </div>
                 <div className="text-right">
@@ -290,6 +300,11 @@ export const OrderBillModal: React.FC<OrderBillModalProps> = ({ order, onClose }
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Bottom Center Thank You */}
+            <div className="text-center pt-6 pb-2">
+              <p className="text-sm font-black text-slate-800 tracking-wide">ຂໍຂອບໃຈ (Thank you)</p>
             </div>
           </div>
         </div>

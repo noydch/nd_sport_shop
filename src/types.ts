@@ -142,6 +142,7 @@ export interface Order {
   productCode: string;
   productName: string;
   collarType: string;
+  sleeveType?: 'short' | 'long';
   fabricType?: string;
   sizes: OrderSizeItem[];
   paidQuantity?: number; // ຈຳນວນສັ່ງຊື້ທີ່ຄິດໄລ່ເງິນ (Paid Quantity)

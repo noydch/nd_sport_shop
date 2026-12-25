@@ -25,6 +25,7 @@ export const getOrders = async (): Promise<Order[]> => {
           productCode: item.product_code || '',
           productName: item.product_name || '',
           collarType: item.collar_type || 'ຄໍມົນ',
+          sleeveType: item.sleeve_type || undefined,
           fabricType: item.fabric_type || '',
           sizes: Array.isArray(item.sizes) ? item.sizes : [],
           paidQuantity: Number(item.paid_quantity ?? item.total_quantity ?? 1),
@@ -114,6 +115,7 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt' | 'u
         product_code: newOrder.productCode,
         product_name: newOrder.productName,
         collar_type: newOrder.collarType,
+        sleeve_type: newOrder.sleeveType || 'short',
         fabric_type: newOrder.fabricType,
         sizes: newOrder.sizes,
         paid_quantity: newOrder.paidQuantity,
@@ -143,11 +145,13 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt' | 'u
         if (
           error.message?.includes('cost_price') ||
           error.message?.includes('price_items') ||
-          error.message?.includes('plus_size_fee')
+          error.message?.includes('plus_size_fee') ||
+          error.message?.includes('sleeve_type')
         ) {
           delete insertPayload.cost_price;
           delete insertPayload.price_items;
           delete insertPayload.plus_size_fee;
+          delete insertPayload.sleeve_type;
           const { error: retryError } = await supabase.from('orders').insert(insertPayload);
           if (retryError) {
             console.error('Supabase insert order retry error:', retryError.message, retryError.details, retryError.hint);
@@ -212,6 +216,7 @@ export const updateOrder = async (id: string, updates: Partial<Order>): Promise<
       if (updates.productCode !== undefined) dbPayload.product_code = updates.productCode;
       if (updates.productName !== undefined) dbPayload.product_name = updates.productName;
       if (updates.collarType !== undefined) dbPayload.collar_type = updates.collarType;
+      if (updates.sleeveType !== undefined) dbPayload.sleeve_type = updates.sleeveType;
       if (updates.fabricType !== undefined) dbPayload.fabric_type = updates.fabricType;
       if (updates.sizes) dbPayload.sizes = updates.sizes;
       if (updates.paidQuantity !== undefined) dbPayload.paid_quantity = updates.paidQuantity;
