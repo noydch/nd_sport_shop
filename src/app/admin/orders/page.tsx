@@ -487,7 +487,7 @@ export default function AdminOrdersPage() {
 
       if (!editingOrder && productMode === 'new' && newProductCode.trim()) {
         if (skipCreateProduct) {
-          payload.productId = undefined;
+          payload.productId = '';
           payload.productCode = newProductCode.trim();
           payload.productName = newProductCode.trim();
           if (newProductImage && (!payload.images || !payload.images.includes(newProductImage))) {
