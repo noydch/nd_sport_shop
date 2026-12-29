@@ -45,7 +45,7 @@ export default function AdminFinancePage() {
     return (o.costPrice || 0) * qtyTotal;
   };
 
-  const activeOrders = orders.filter((o) => o.status !== 'cancelled');
+  const activeOrders = orders.filter((o) => o.status !== 'cancelled' && o.status !== 'pending');
   const totalRevenue = activeOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
   const totalDeposit = activeOrders.reduce((s, o) => s + (o.depositAmount || 0), 0);
   const totalRemaining = activeOrders.reduce((s, o) => s + (o.remainingAmount || 0), 0);

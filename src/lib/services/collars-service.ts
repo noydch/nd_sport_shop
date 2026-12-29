@@ -28,25 +28,12 @@ export const DEFAULT_COLLARS: CollarType[] = [
 ];
 
 export async function getCollars(shopId?: string): Promise<CollarType[]> {
-  if (typeof window !== 'undefined') {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      try {
-        const parsed: CollarType[] = JSON.parse(raw);
-        return shopId ? parsed.filter((c) => !c.shopId || c.shopId === shopId) : parsed;
-      } catch {
-        // fallback
-      }
-    }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_COLLARS));
-  }
-
   if (isSupabaseConfigured()) {
     try {
       let query = supabase.from('collar_types').select('*').order('created_at', { ascending: true });
       if (shopId) query = query.eq('shop_id', shopId);
-      const { data } = await query;
-      if (data && data.length > 0) {
+      const { data, error } = await query;
+      if (data && !error) {
         return data.map((row: any) => ({
           id: row.id,
           shopId: row.shop_id,
@@ -73,17 +60,24 @@ export async function saveCollars(collars: CollarType[]): Promise<void> {
 }
 
 export async function addCollar(collar: Omit<CollarType, 'id'>): Promise<CollarType> {
+  const uuid =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `collar-${Date.now()}`;
   const newCollar: CollarType = {
     ...collar,
-    id: `collar-${Date.now()}`,
+    id: uuid,
     createdAt: new Date().toISOString(),
   };
 
-  const current = await getCollars();
-  await saveCollars([...current, newCollar]);
-
   if (isSupabaseConfigured()) {
     try {
+      let resolvedShopId = collar.shopId;
+      if (!resolvedShopId) {
+        const { data: shopData } = await supabase.from('shops').select('id').limit(1).maybeSingle();
+        if (shopData?.id) resolvedShopId = shopData.id;
+      }
+
       const payload: Record<string, any> = {
         id: newCollar.id,
         name: collar.name,
@@ -92,8 +86,11 @@ export async function addCollar(collar: Omit<CollarType, 'id'>): Promise<CollarT
         description: collar.description || '',
         is_active: collar.isActive,
       };
-      if (collar.shopId) payload.shop_id = collar.shopId;
-      await supabase.from('collar_types').insert(payload);
+      if (resolvedShopId) payload.shop_id = resolvedShopId;
+      const { error } = await supabase.from('collar_types').insert(payload);
+      if (error) {
+        console.error('Supabase insert collar_types error:', error.message, error.details, error.hint);
+      }
     } catch (e) {
       console.error('Error inserting collar_type:', e);
     }

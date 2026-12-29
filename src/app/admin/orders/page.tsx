@@ -46,7 +46,9 @@ import {
   FileText
 } from 'lucide-react';
 
+const KIDS_SIZES = ['JS', 'JM', 'JL', 'JXL'];
 const STANDARD_SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '++'];
+const ALL_SIZES = [...KIDS_SIZES, ...STANDARD_SIZES];
 const PLUS_SIZES = new Set(['3XL', '4XL', '5XL', '++']);
 const getPlusSizeSurcharge = (sizes: OrderSizeItem[] = [], fee = 22000) =>
   sizes.reduce((sum, s) => sum + (PLUS_SIZES.has(s.size) ? (Number(s.quantity) || 0) * fee : 0), 0);
@@ -58,6 +60,7 @@ export default function AdminOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [productMode, setProductMode] = useState<'existing' | 'new'>('existing');
+  const [skipCreateProduct, setSkipCreateProduct] = useState(false);
   const [productSearch, setProductSearch] = useState('');
   const [newProductCode, setNewProductCode] = useState('');
   const [newProductImage, setNewProductImage] = useState('');
@@ -79,6 +82,7 @@ export default function AdminOrdersPage() {
   const [syncPopup, setSyncPopup] = useState<{ title: string; message: string; isError?: boolean } | null>(null);
   const [collarList, setCollarList] = useState<{ id: string; name: string; extraPrice: number; costPrice: number }[]>([]);
   const [styleMode, setStyleMode] = useState<'single' | 'multiple'>('single');
+  const [showKidsSizes, setShowKidsSizes] = useState(false);
   const [singleSleeveType, setSingleSleeveType] = useState<'short' | 'long'>('short');
   const [plusSizeFee, setPlusSizeFee] = useState<number>(22000);
   const [fabricList, setFabricList] = useState<{ id: string; name: string }[]>([]);
@@ -332,6 +336,7 @@ export default function AdminOrdersPage() {
       promotionName: defaultPromo?.name || '',
     });
     setProductMode('existing');
+    setSkipCreateProduct(false);
     setNewProductCode('');
     setNewProductImage('');
     setFreeSizes({ S: 0, M: 0, L: 0, XL: 0, '2XL': 0, '3XL': 0, '4XL': 0, '5XL': 0, '++': 0 });
@@ -407,7 +412,7 @@ export default function AdminOrdersPage() {
         }
       }
       const finalSizes: OrderSizeItem[] = hasPriceItems
-        ? STANDARD_SIZES.filter((sz) => mergedSizesMap.has(sz)).map((sz) => ({
+        ? ALL_SIZES.filter((sz) => mergedSizesMap.has(sz)).map((sz) => ({
             size: sz,
             quantity: mergedSizesMap.get(sz)!,
           }))
@@ -443,7 +448,10 @@ export default function AdminOrdersPage() {
         freeQuantity: freeQty,
         totalQuantity: totalQty,
         unitPrice: Number(formData.unitPrice),
-        costPrice: Number(formData.costPrice) || 0,
+        costPrice:
+          Number(formData.costPrice) ||
+          collarList.find((c) => c.name === formData.collarType)?.costPrice ||
+          0,
         plusSizeFee: Number(plusSizeFee) || 0,
         priceItems: formData.priceItems || [],
         totalAmount: totalAmount,
@@ -478,7 +486,15 @@ export default function AdminOrdersPage() {
       };
 
       if (!editingOrder && productMode === 'new' && newProductCode.trim()) {
-        const createdProd = await createProduct({
+        if (skipCreateProduct) {
+          payload.productId = undefined;
+          payload.productCode = newProductCode.trim();
+          payload.productName = newProductCode.trim();
+          if (newProductImage && (!payload.images || !payload.images.includes(newProductImage))) {
+            payload.images = [newProductImage, ...(payload.images || [])];
+          }
+        } else {
+          const createdProd = await createProduct({
           code: newProductCode.trim(),
           nameLao: newProductCode.trim(),
           nameThai: newProductCode.trim(),
@@ -499,10 +515,11 @@ export default function AdminOrdersPage() {
           featured: true,
           themeColor: '#0B3B95',
         });
-        if (createdProd) {
-          payload.productId = createdProd.id;
-          payload.productCode = createdProd.code;
-          payload.productName = createdProd.nameLao;
+          if (createdProd) {
+            payload.productId = createdProd.id;
+            payload.productCode = createdProd.code;
+            payload.productName = createdProd.nameLao;
+          }
         }
       }
 
@@ -645,21 +662,6 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
             <span>📊 ສະຫຼຸບລາຍຮັບ-ລາຍຈ່າຍ</span>
           </button>
           <button
-            type="button"
-            onClick={async () => {
-              const res = await syncLocalOrdersToSupabase();
-              setSyncPopup(
-                res.error
-                  ? { title: 'Sync ບໍ່ສຳເລັດ', message: res.error, isError: true }
-                  : { title: 'Sync ສຳເລັດ!', message: `ສົ່ງຂໍ້ມູນຂຶ້ນ Supabase ສຳເລັດ ${res.synced} ລາຍການ!` }
-              );
-              await loadData();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition"
-          >
-            <span>Sync ຂຶ້ນ Cloud</span>
-          </button>
-          <button
             onClick={openAddModal}
             className="inline-flex items-center justify-center gap-2 bg-brand-blue hover:bg-brand-lightBlue text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-sm transition shrink-0"
           >
@@ -718,7 +720,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
 
       {/* Finance & Sold Items Summary Panel */}
       {showFinanceSummary && (() => {
-        const activeOrders = orders.filter((o) => o.status !== 'cancelled');
+        const activeOrders = orders.filter((o) => o.status !== 'cancelled' && o.status !== 'pending');
         const getOrderPaidQty = (o: Order) =>
           o.priceItems && o.priceItems.length > 0
             ? o.priceItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0)
@@ -924,7 +926,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                               if (s.quantity > 0) m.set(s.size, (m.get(s.size) || 0) + s.quantity);
                             }
                           }
-                          return STANDARD_SIZES.filter((sz) => m.has(sz)).map((sz) => ({
+                          return ALL_SIZES.filter((sz) => m.has(sz)).map((sz) => ({
                             size: sz,
                             quantity: m.get(sz)!,
                           }));
@@ -1400,7 +1402,18 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                               )
                               .map((p) => (
                                 <SelectItem key={p.id} value={p.id}>
-                                  [{p.code}] {p.nameLao}
+                                  <div className="flex items-center gap-2">
+                                    {(p.imageMockup || p.imageFront) ? (
+                                      <img
+                                        src={p.imageMockup || p.imageFront}
+                                        alt={p.code}
+                                        className="w-7 h-7 rounded object-cover border border-slate-200 shrink-0"
+                                      />
+                                    ) : (
+                                      <div className="w-7 h-7 rounded bg-slate-100 border border-slate-200 shrink-0" />
+                                    )}
+                                    <span className="truncate">[{p.code}] {p.nameLao}</span>
+                                  </div>
                                 </SelectItem>
                               ))}
                           </SelectContent>
@@ -1408,6 +1421,15 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                       </div>
                     ) : (
                       <div className="space-y-1.5">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={skipCreateProduct}
+                            onChange={(e) => setSkipCreateProduct(e.target.checked)}
+                            className="rounded border-slate-300 text-brand-blue focus:ring-brand-blue"
+                          />
+                          <span>ບໍ່ສ້າງເປັນເສື້ອໃໝ່ (ໃຊ້ສະເພາະອໍເດີນີ້)</span>
+                        </label>
                         <input
                           type="text"
                           required
@@ -1555,25 +1577,61 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                   </div>
 
                   {styleMode === 'single' && (
-                    <div className="grid grid-cols-3 sm:grid-cols-9 gap-1.5">
-                      {STANDARD_SIZES.map((sz) => {
-                        const item = formData.sizes.find((s) => s.size === sz);
-                        const qty = item ? item.quantity : 0;
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-3 sm:grid-cols-9 gap-1.5">
+                        {STANDARD_SIZES.map((sz) => {
+                          const item = formData.sizes.find((s) => s.size === sz);
+                          const qty = item ? item.quantity : 0;
 
-                        return (
-                          <div key={sz} className="bg-white p-2 rounded-xl border border-slate-200 text-center">
-                            <span className="font-bold text-slate-700 block mb-1 font-mono">{sz}</span>
-                            <input
-                              type="number"
-                              min="0"
-                              placeholder="0"
-                              value={qty > 0 ? qty : ''}
-                              onChange={(e) => handleSizeChange(sz, Number(e.target.value))}
-                              className="w-full text-center px-1 py-1 rounded-lg border border-slate-200 text-xs font-bold focus:border-brand-blue focus:outline-none"
-                            />
+                          return (
+                            <div key={sz} className="bg-white p-2 rounded-xl border border-slate-200 text-center">
+                              <span className="font-bold text-slate-700 block mb-1 font-mono">{sz}</span>
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                value={qty > 0 ? qty : ''}
+                                onChange={(e) => handleSizeChange(sz, Number(e.target.value))}
+                                className="w-full text-center px-1 py-1 rounded-lg border border-slate-200 text-xs font-bold focus:border-brand-blue focus:outline-none"
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Collapsible Kids Sizes */}
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setShowKidsSizes((v) => !v)}
+                          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 hover:text-brand-blue transition"
+                        >
+                          <span>{showKidsSizes ? '▾' : '▸'}</span>
+                          <span>ໄຊສ໌ເດັກ (Kids Sizes: JS, JM, JL, JXL)</span>
+                        </button>
+                        {showKidsSizes && (
+                          <div className="grid grid-cols-4 sm:grid-cols-9 gap-1.5 mt-1.5">
+                            {KIDS_SIZES.map((sz) => {
+                              const item = formData.sizes.find((s) => s.size === sz);
+                              const qty = item ? item.quantity : 0;
+
+                              return (
+                                <div key={sz} className="bg-blue-50/50 p-2 rounded-xl border border-blue-200/70 text-center">
+                                  <span className="font-bold text-brand-blue block mb-1 font-mono">{sz}</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    placeholder="0"
+                                    value={qty > 0 ? qty : ''}
+                                    onChange={(e) => handleSizeChange(sz, Number(e.target.value))}
+                                    className="w-full text-center px-1 py-1 rounded-lg border border-blue-200 bg-white text-xs font-bold focus:border-brand-blue focus:outline-none"
+                                  />
+                                </div>
+                              );
+                            })}
                           </div>
-                        );
-                      })}
+                        )}
+                      </div>
                     </div>
                   )}
 
@@ -1949,7 +2007,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
         }
       }
       const finalSizes: OrderSizeItem[] = hasPriceItems
-        ? STANDARD_SIZES.filter((sz) => mergedSizesMap.has(sz)).map((sz) => ({
+        ? ALL_SIZES.filter((sz) => mergedSizesMap.has(sz)).map((sz) => ({
             size: sz,
             quantity: mergedSizesMap.get(sz)!,
           }))
