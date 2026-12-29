@@ -640,85 +640,8 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
             ບັນທຶກອໍເດີ, ສະຖານະ, ເງິນມັດຈຳ, ເງິນຄ້າງຈ່າຍ, ວັນທີສົ່ງຜະລິດ ແລະ ວັນທີລູກຄ້າຈະຮັບເຄື່ອງ.
           </p>
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => loadData()}
-            disabled={loading}
-            className="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
-            title="ໂຫຼດຂໍ້ມູນຄືນໃໝ່ (Refresh)"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-brand-blue' : ''}`} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowFinanceSummary((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition ${showFinanceSummary
-                ? 'bg-amber-500 text-white border-amber-500'
-                : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-              }`}
-          >
-            <span>📊 ສະຫຼຸບລາຍຮັບ-ລາຍຈ່າຍ</span>
-          </button>
-          <button
-            onClick={openAddModal}
-            className="inline-flex items-center justify-center gap-2 bg-brand-blue hover:bg-brand-lightBlue text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-sm transition shrink-0"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>ສ້າງອໍເດີໃໝ່ (New Order)</span>
-          </button>
-        </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* KPI 1 */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase">ອໍເດີທັງໝົດ</span>
-            <ShoppingBag className="w-4 h-4 text-brand-blue" />
-          </div>
-          <p className="text-xl sm:text-2xl font-black text-slate-900">{totalOrdersCount} ລາຍການ</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">ໃນລະບົບທັງໝົດ</p>
-        </div>
-
-        {/* KPI 2 */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase">ກຳລັງຜະລິດ</span>
-            <Clock className="w-4 h-4 text-amber-500" />
-          </div>
-          <p className="text-xl sm:text-2xl font-black text-amber-600">{inProductionCount} ອໍເດີ</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">ສົ່ງໂຮງງານແລ້ວ</p>
-        </div>
-
-        {/* KPI 3 */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase">ເງິນມັດຈຳທີ່ຮັບແລ້ວ</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-          </div>
-          <p className="text-lg sm:text-xl font-black text-emerald-600 truncate">
-            {totalDepositSum.toLocaleString('en-US')} ກີບ
-          </p>
-          <p className="text-[10px] text-slate-400 mt-0.5">ຮັບມັດຈຳແລ້ວ</p>
-        </div>
-
-        {/* KPI 4 */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase">ເງິນຄ້າງຈ່າຍຕ້ອງເກັບ</span>
-            <AlertCircle className="w-4 h-4 text-rose-500" />
-          </div>
-          <p className="text-lg sm:text-xl font-black text-rose-600 truncate">
-            {totalRemainingSum.toLocaleString('en-US')} ກີບ
-          </p>
-          <p className="text-[10px] text-slate-400 mt-0.5">ເກັບຕອນສົ່ງມອບເຄື່ອງ</p>
-        </div>
-      </div>
-
-      {/* Finance & Sold Items Summary Panel */}
       {showFinanceSummary && (() => {
         const activeOrders = orders.filter((o) => o.status !== 'cancelled' && o.status !== 'pending');
         const getOrderPaidQty = (o: Order) =>
