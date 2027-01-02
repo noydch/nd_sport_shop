@@ -128,6 +128,14 @@ export interface OrderPriceItem {
   costPrice: number;
 }
 
+export interface OrderFreeItem {
+  id: string;
+  collarType: string;
+  size: string;
+  quantity: number;
+  costPrice: number;
+}
+
 export interface Order {
   id: string;
   orderNumber: string; // e.g. "ND-2026-001"
@@ -147,6 +155,7 @@ export interface Order {
   sizes: OrderSizeItem[];
   paidQuantity?: number; // ຈຳນວນສັ່ງຊື້ທີ່ຄິດໄລ່ເງິນ (Paid Quantity)
   freeQuantity?: number; // ຈຳນວນແຖມຟຣີ ບໍ່ຄິດໄລ່ເງິນ (Bonus/Free Quantity)
+  freeItems?: OrderFreeItem[];
   totalQuantity: number; // ຈຳນວນຜະລິດທັງໝົດ = paid + free (Total to produce/deliver)
 
   // Customization

@@ -35,11 +35,20 @@ export default function AdminFinancePage() {
   }, []);
 
   const getOrderCost = (o: Order) => {
+    const freeCost =
+      o.freeItems && o.freeItems.length > 0
+        ? o.freeItems.reduce((sum, it) => sum + (Number(it.costPrice) || 0) * (Number(it.quantity) || 0), 0)
+        : 0;
     if (o.priceItems && o.priceItems.length > 0) {
-      return o.priceItems.reduce(
-        (sum, it) => sum + (Number(it.costPrice) || 0) * (Number(it.quantity) || 0),
-        0
+      return (
+        o.priceItems.reduce(
+          (sum, it) => sum + (Number(it.costPrice) || 0) * (Number(it.quantity) || 0),
+          0
+        ) + freeCost
       );
+    }
+    if (o.freeItems && o.freeItems.length > 0) {
+      return (o.costPrice || 0) * (o.paidQuantity || 0) + freeCost;
     }
     const qtyTotal = o.totalQuantity || (o.paidQuantity || 0) + (o.freeQuantity || 0);
     return (o.costPrice || 0) * qtyTotal;

@@ -30,6 +30,7 @@ export const getOrders = async (): Promise<Order[]> => {
           sizes: Array.isArray(item.sizes) ? item.sizes : [],
           paidQuantity: Number(item.paid_quantity ?? item.total_quantity ?? 1),
           freeQuantity: Number(item.free_quantity || 0),
+          freeItems: Array.isArray(item.free_items) ? item.free_items : [],
           totalQuantity: Number(item.total_quantity || (Number(item.paid_quantity || 0) + Number(item.free_quantity || 0)) || 1),
           customDetails: item.custom_details || '',
           unitPrice: Number(item.unit_price || 0),
@@ -120,6 +121,7 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt' | 'u
         sizes: newOrder.sizes,
         paid_quantity: newOrder.paidQuantity,
         free_quantity: newOrder.freeQuantity,
+        free_items: newOrder.freeItems || [],
         total_quantity: newOrder.totalQuantity,
         custom_details: newOrder.customDetails,
         unit_price: newOrder.unitPrice,
@@ -146,12 +148,14 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt' | 'u
           error.message?.includes('cost_price') ||
           error.message?.includes('price_items') ||
           error.message?.includes('plus_size_fee') ||
-          error.message?.includes('sleeve_type')
+          error.message?.includes('sleeve_type') ||
+          error.message?.includes('free_items')
         ) {
           delete insertPayload.cost_price;
           delete insertPayload.price_items;
           delete insertPayload.plus_size_fee;
           delete insertPayload.sleeve_type;
+          delete insertPayload.free_items;
           const { error: retryError } = await supabase.from('orders').insert(insertPayload);
           if (retryError) {
             console.error('Supabase insert order retry error:', retryError.message, retryError.details, retryError.hint);
@@ -221,6 +225,7 @@ export const updateOrder = async (id: string, updates: Partial<Order>): Promise<
       if (updates.sizes) dbPayload.sizes = updates.sizes;
       if (updates.paidQuantity !== undefined) dbPayload.paid_quantity = updates.paidQuantity;
       if (updates.freeQuantity !== undefined) dbPayload.free_quantity = updates.freeQuantity;
+      if (updates.freeItems !== undefined) dbPayload.free_items = updates.freeItems;
       if (updates.totalQuantity !== undefined) dbPayload.total_quantity = updates.totalQuantity;
       if (updates.customDetails !== undefined) dbPayload.custom_details = updates.customDetails;
       if (updates.unitPrice !== undefined) dbPayload.unit_price = updates.unitPrice;

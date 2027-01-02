@@ -30,6 +30,7 @@ export default function AdminDashboardPage() {
   const [inProductionCount, setInProductionCount] = useState(0);
   const [lookCount, setLookCount] = useState(0);
   const [totalDeposit, setTotalDeposit] = useState(0);
+  const [totalPaidFull, setTotalPaidFull] = useState(0);
   const [totalRemaining, setTotalRemaining] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -52,9 +53,15 @@ export default function AdminDashboardPage() {
       const inProd = o.filter(item => item.status === 'in_production').length;
       setInProductionCount(inProd);
 
-      const deposit = o.reduce((sum, item) => sum + (item.depositAmount || 0), 0);
+      const partialDeposit = o
+        .filter((item) => item.paymentStatus === 'partial')
+        .reduce((sum, item) => sum + (item.depositAmount || 0), 0);
+      const paidFull = o
+        .filter((item) => item.paymentStatus === 'paid')
+        .reduce((sum, item) => sum + (item.depositAmount || item.totalAmount || 0), 0);
       const remaining = o.reduce((sum, item) => sum + (item.remainingAmount || 0), 0);
-      setTotalDeposit(deposit);
+      setTotalDeposit(partialDeposit);
+      setTotalPaidFull(paidFull);
       setTotalRemaining(remaining);
     } catch (err) {
       console.error('Dashboard load error:', err);
@@ -151,7 +158,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Financial & Production Quick Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-amber-500 to-amber-600 rounded-2xl p-4 text-white shadow-sm flex items-center justify-between">
           <div>
             <div className="text-[11px] font-bold text-amber-100 uppercase tracking-wider">ກຳລັງຜະລິດ (In Production)</div>
@@ -164,8 +171,18 @@ export default function AdminDashboardPage() {
 
         <div className="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-4 text-white shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider">ຍອດເງິນມັດຈຳ (Deposit Received)</div>
+            <div className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider">ຍອດເງິນມັດຈຳ (Partial Deposit)</div>
             <div className="text-xl font-black mt-0.5">{totalDeposit.toLocaleString('en-US')} ກີບ</div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
+            <DollarSign className="w-5 h-5 text-white" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-4 text-white shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-bold text-blue-100 uppercase tracking-wider">ຊຳລະຄົບແລ້ວ (Paid 100%)</div>
+            <div className="text-xl font-black mt-0.5">{totalPaidFull.toLocaleString('en-US')} ກີບ</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
             <DollarSign className="w-5 h-5 text-white" />

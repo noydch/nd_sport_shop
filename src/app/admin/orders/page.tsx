@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Order, OrderStatus, PaymentStatus, Product, OrderSizeItem, OrderPriceItem, Promotion } from '@/types';
+import { Order, OrderStatus, PaymentStatus, Product, OrderSizeItem, OrderPriceItem, OrderFreeItem, Promotion } from '@/types';
 import { getOrders, createOrder, updateOrder, deleteOrder, syncLocalOrdersToSupabase } from '@/lib/services/orders-service';
 import { getProducts, createProduct } from '@/lib/services/products-service';
 import { getCollars } from '@/lib/services/collars-service';
@@ -82,6 +82,8 @@ export default function AdminOrdersPage() {
   const [syncPopup, setSyncPopup] = useState<{ title: string; message: string; isError?: boolean } | null>(null);
   const [collarList, setCollarList] = useState<{ id: string; name: string; extraPrice: number; costPrice: number }[]>([]);
   const [styleMode, setStyleMode] = useState<'single' | 'multiple'>('single');
+  const [freeCollarType, setFreeCollarType] = useState<string>('');
+  const [freeItems, setFreeItems] = useState<OrderFreeItem[]>([]);
   const [showKidsSizes, setShowKidsSizes] = useState(false);
   const [singleSleeveType, setSingleSleeveType] = useState<'short' | 'long'>('short');
   const [plusSizeFee, setPlusSizeFee] = useState<number>(22000);
@@ -293,11 +295,17 @@ export default function AdminOrdersPage() {
     setIsViewOnly(false);
     setEditingOrder(null);
     setStyleMode('single');
+    setFreeCollarType('');
+    setFreeItems([]);
     setSingleSleeveType('short');
     setPlusSizeFee(22000);
     const defaultProduct = products[0];
     const today = new Date().toISOString().slice(0, 10);
-    const nextOrderNumber = `ND-26-${(orders.length + 1).toString().padStart(3, '0')}`;
+    const maxNum = orders.reduce((max, o) => {
+      const m = o.orderNumber?.match(/ND-\d+-(\d+)/);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 0);
+    const nextOrderNumber = `ND-26-${(Math.max(maxNum, orders.length) + 1).toString().padStart(3, '0')}`;
 
     const defaultSizes: OrderSizeItem[] = [];
     const totalQty = calculateTotalQuantity(defaultSizes);
@@ -348,6 +356,9 @@ export default function AdminOrdersPage() {
     setIsViewOnly(viewOnly);
     setEditingOrder(order);
     setStyleMode(order.priceItems && order.priceItems.length > 0 ? 'multiple' : 'single');
+    const freeCollarMatch = order.notes?.match(/ຄໍໂຕແຖມ:\s*([^|]+)/);
+    setFreeCollarType(freeCollarMatch ? freeCollarMatch[1].trim() : '');
+    setFreeItems(order.freeItems || []);
     setSingleSleeveType(order.sleeveType || (/long|ແຂນຍາວ/i.test(`${order.productCode || ''} ${order.productName || ''} ${order.notes || ''}`) ? 'long' : 'short'));
     setPlusSizeFee(order.plusSizeFee ?? 22000);
     setFormData({
@@ -446,6 +457,7 @@ export default function AdminOrdersPage() {
         sizes: finalSizes,
         paidQuantity: paidQty,
         freeQuantity: freeQty,
+        freeItems: freeItems,
         totalQuantity: totalQty,
         unitPrice: Number(formData.unitPrice),
         costPrice:
@@ -468,6 +480,7 @@ export default function AdminOrdersPage() {
         status: formData.status,
         notes: [
           formData.notes,
+          freeCollarType ? `ຄໍໂຕແຖມ: ${freeCollarType}` : '',
           Object.entries(freeSizes)
             .filter(([, q]) => q > 0)
             .map(([sz, q]) => `${sz}: ${q}`)
@@ -590,12 +603,28 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
     const matchesPayment = paymentFilter === 'all' || o.paymentStatus === paymentFilter;
 
     return matchesSearch && matchesStatus && matchesPayment;
+  }).sort((a, b) => {
+    const rank: Record<OrderStatus, number> = {
+      pending: 0,
+      in_production: 1,
+      ready: 2,
+      delivered: 3,
+      cancelled: 4,
+    };
+    const diff = (rank[a.status] ?? 9) - (rank[b.status] ?? 9);
+    if (diff !== 0) return diff;
+    return (b.createdAt || '').localeCompare(a.createdAt || '');
   });
 
   // KPI Calculations
   const totalOrdersCount = orders.length;
   const inProductionCount = orders.filter((o) => o.status === 'in_production').length;
-  const totalDepositSum = orders.reduce((sum, o) => sum + (o.depositAmount || 0), 0);
+  const totalDepositSum = orders
+    .filter((o) => o.paymentStatus === 'partial')
+    .reduce((sum, o) => sum + (o.depositAmount || 0), 0);
+  const totalPaidFullSum = orders
+    .filter((o) => o.paymentStatus === 'paid')
+    .reduce((sum, o) => sum + (o.depositAmount || o.totalAmount || 0), 0);
   const totalRemainingSum = orders.reduce((sum, o) => sum + (o.remainingAmount || 0), 0);
 
   const getStatusBadge = (status: OrderStatus) => {
@@ -640,6 +669,38 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
             ບັນທຶກອໍເດີ, ສະຖານະ, ເງິນມັດຈຳ, ເງິນຄ້າງຈ່າຍ, ວັນທີສົ່ງຜະລິດ ແລະ ວັນທີລູກຄ້າຈະຮັບເຄື່ອງ.
           </p>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={loading}
+            className="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+            title="ຣີເຟຣຊ (Refresh)"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-brand-blue' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowFinanceSummary((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition ${
+              showFinanceSummary
+                ? 'bg-amber-500 text-white border-amber-500'
+                : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+            }`}
+          >
+            <span>📊 ສະຫຼຸບລາຍຮັບ-ລາຍຈ່າຍ</span>
+          </button>
+
+          <button
+            onClick={openAddModal}
+            className="inline-flex items-center justify-center gap-2 bg-brand-blue hover:bg-brand-lightBlue text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-sm transition shrink-0"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>ສ້າງອໍເດີໃໝ່ (New Order)</span>
+          </button>
+        </div>
       </div>
 
       {showFinanceSummary && (() => {
@@ -649,11 +710,20 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
             ? o.priceItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0)
             : o.paidQuantity || 0;
         const getOrderCost = (o: Order) => {
+          const freeCost =
+            o.freeItems && o.freeItems.length > 0
+              ? o.freeItems.reduce((sum, it) => sum + (Number(it.costPrice) || 0) * (Number(it.quantity) || 0), 0)
+              : 0;
           if (o.priceItems && o.priceItems.length > 0) {
-            return o.priceItems.reduce(
-              (sum, it) => sum + (Number(it.costPrice) || 0) * (Number(it.quantity) || 0),
-              0
+            return (
+              o.priceItems.reduce(
+                (sum, it) => sum + (Number(it.costPrice) || 0) * (Number(it.quantity) || 0),
+                0
+              ) + freeCost
             );
+          }
+          if (o.freeItems && o.freeItems.length > 0) {
+            return (o.costPrice || 0) * (o.paidQuantity || 0) + freeCost;
           }
           const qtyTotal = o.totalQuantity || (o.paidQuantity || 0) + (o.freeQuantity || 0);
           return (o.costPrice || 0) * qtyTotal;
@@ -1233,6 +1303,8 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                       type="button"
                       onClick={() => {
                         setStyleMode('single');
+    setFreeCollarType('');
+    setFreeItems([]);
     setSingleSleeveType('short');
                         setFormData({ ...formData, priceItems: [] });
                       }}
@@ -1405,6 +1477,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                       </div>
                     )}
                   </div>
+                  {styleMode === 'single' && (
                   <div>
                     <label className="font-bold text-slate-700 block mb-1">ຄໍເສື້ອ (Collar):</label>
                     <Select
@@ -1437,6 +1510,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                       </SelectContent>
                     </Select>
                   </div>
+                  )}
                   {styleMode === 'single' && (
                     <div>
                       <label className="font-bold text-slate-700 block mb-1">ປະເພດແຂນ (Sleeve):</label>
@@ -1608,31 +1682,122 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
                       </div>
                     </div>
 
-                    {/* Free Shirt Sizes Grid */}
-                    <div className="mt-3 pt-3 border-t border-amber-200/70">
-                      <span className="font-bold text-[11px] text-amber-900 block mb-1.5">
-                        ລະບຸໄຊສ໌ຂອງໂຕແຖມ (Free Shirt Sizes):
-                      </span>
-                      <div className="grid grid-cols-5 sm:grid-cols-9 gap-1.5">
-                        {(['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '++'] as const).map((sz) => (
-                          <div key={sz} className="bg-white p-1.5 rounded-lg border border-amber-200 text-center">
-                            <span className="text-[10px] font-black text-amber-800 block mb-0.5">{sz}</span>
-                            <input
-                              type="number"
-                              min="0"
-                              placeholder="0"
-                              value={freeSizes[sz] > 0 ? freeSizes[sz] : ''}
-                              onChange={(e) =>
-                                setFreeSizes((prev) => ({
-                                  ...prev,
-                                  [sz]: Math.max(0, Number(e.target.value) || 0),
-                                }))
-                              }
-                              className="w-full text-center py-0.5 rounded border border-amber-100 text-xs font-bold focus:outline-none focus:border-amber-500"
-                            />
-                          </div>
-                        ))}
+                    {/* Free Shirt Items (Collar + Size + Quantity) */}
+                    <div className="mt-3 pt-3 border-t border-amber-200/70 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[11px] text-amber-900">
+                          ລາຍການໂຕແຖມ (ແຍກປະເພດຄໍ, ໄຊສ໌ ແລະ ຈຳນວນ):
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const defaultCollar = collarList[0];
+                            const newItem: OrderFreeItem = {
+                              id: `fi-${Date.now()}`,
+                              collarType: defaultCollar?.name || formData.collarType || '',
+                              size: 'L',
+                              quantity: 1,
+                              costPrice: defaultCollar?.costPrice || 0,
+                            };
+                            const next = [...freeItems, newItem];
+                            setFreeItems(next);
+                            setFormData({
+                              ...formData,
+                              freeQuantity: next.reduce((s, it) => s + (Number(it.quantity) || 0), 0),
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition"
+                        >
+                          <PlusCircle className="w-3.5 h-3.5" />
+                          <span>+ ເພີ່ມລາຍການແຖມ</span>
+                        </button>
                       </div>
+
+                      {freeItems.length > 0 && (
+                        <div className="space-y-1.5">
+                          {freeItems.map((fi, idx) => (
+                            <div
+                              key={fi.id}
+                              className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-xl border border-amber-200"
+                            >
+                              <div className="col-span-6 sm:col-span-5">
+                                <Select
+                                  value={fi.collarType || '__none__'}
+                                  onValueChange={(val) => {
+                                    const collarName = val === '__none__' ? '' : val;
+                                    const selectedCollar = collarList.find((c) => c.name === collarName);
+                                    const next = [...freeItems];
+                                    next[idx] = {
+                                      ...next[idx],
+                                      collarType: collarName,
+                                      costPrice: selectedCollar?.costPrice ?? next[idx].costPrice,
+                                    };
+                                    setFreeItems(next);
+                                  }}
+                                >
+                                  <SelectTrigger className="h-8 bg-white border-amber-200 text-xs font-bold">
+                                    <SelectValue placeholder="-- ເລືອກຄໍເສື້ອ --" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {collarList.map((c) => (
+                                      <SelectItem key={c.id} value={c.name} className="text-xs">
+                                        {c.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="col-span-3 sm:col-span-3">
+                                <input
+                                  type="text"
+                                  placeholder="ໄຊສ໌ (ເຊັ່ນ: L)"
+                                  value={fi.size}
+                                  onChange={(e) => {
+                                    const next = [...freeItems];
+                                    next[idx] = { ...next[idx], size: e.target.value };
+                                    setFreeItems(next);
+                                  }}
+                                  className="w-full px-2 py-1.5 rounded-lg border border-amber-200 text-xs font-bold text-center uppercase focus:outline-none focus:border-amber-500"
+                                />
+                              </div>
+                              <div className="col-span-2 sm:col-span-3">
+                                <input
+                                  type="number"
+                                  min={1}
+                                  placeholder="ຈຳນວນ"
+                                  value={fi.quantity}
+                                  onChange={(e) => {
+                                    const next = [...freeItems];
+                                    next[idx] = { ...next[idx], quantity: Math.max(0, Number(e.target.value) || 0) };
+                                    setFreeItems(next);
+                                    setFormData({
+                                      ...formData,
+                                      freeQuantity: next.reduce((s, it) => s + (Number(it.quantity) || 0), 0),
+                                    });
+                                  }}
+                                  className="w-full px-2 py-1.5 rounded-lg border border-amber-200 text-xs font-bold text-center focus:outline-none focus:border-amber-500"
+                                />
+                              </div>
+                              <div className="col-span-1 flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = freeItems.filter((_, i) => i !== idx);
+                                    setFreeItems(next);
+                                    setFormData({
+                                      ...formData,
+                                      freeQuantity: next.reduce((s, it) => s + (Number(it.quantity) || 0), 0),
+                                    });
+                                  }}
+                                  className="p-1 text-slate-400 hover:text-rose-600"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {/* Auto calculation explanation note */}
@@ -1968,7 +2133,7 @@ ${promoLine}ລາຍເສື້ອ: [${order.productCode}] ${order.productName
 
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <label className="font-bold text-slate-700">ເງິນມັດຈຳ (Deposit Received):</label>
+                      <label className="font-bold text-slate-700">ເງິນທີ່ຊຳລະແລ້ວ / ມັດຈຳ (Paid / Deposit):</label>
                       <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
                         <button
                           type="button"
